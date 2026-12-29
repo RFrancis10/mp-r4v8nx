@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Money Planner</title>
+<title>MIZaneya</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Planner">
+<meta name="apple-mobile-web-app-title" content="MIZaneya">
 <meta name="theme-color" content="#0f9d8a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -1108,7 +1108,7 @@ function importData(text) { // returns error string or null; replaces data on su
     && (d.investments === undefined || (Array.isArray(d.investments) && d.investments.every(x => x && typeof x.name === 'string' && (x.plan === undefined || Array.isArray(x.plan)))))
     && (d.contribs === undefined || (Array.isArray(d.contribs) && d.contribs.every(x => x && x.amt > 0 && typeof x.date === 'string')))
     && (d.adjustments === undefined || (Array.isArray(d.adjustments) && d.adjustments.every(x => x && isFinite(x.delta) && typeof x.date === 'string')));
-  if (!ok) return 'This does not look like a Money Planner backup.';
+  if (!ok) return 'This does not look like a MIZaneya backup.';
   data = migrate(d); if (typeof data.accent !== 'string') data.accent = '#0f9d8a';
   selAcct = null; ui = { acct:null, mode:null };
   save(); applyAccent(); baronApply(); return null;
