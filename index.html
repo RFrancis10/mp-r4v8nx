@@ -216,6 +216,9 @@ details.card ol { padding-left:20px; margin:8px 0; } details.card li { margin-bo
 .calwk, .calgrid { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:3px; } .calwk { margin-bottom:3px; } .calwk span { text-align:center; font-size:11px; font-weight:800; color:var(--muted); text-transform:uppercase; }
 .cal { min-height:56px; min-width:0; padding:5px 0 3px; border-radius:12px; background:var(--surface-2); display:flex; flex-direction:column; align-items:center; gap:3px; font-weight:700; color:var(--text); }
 .cal .dn { font-size:14px; line-height:1.1; } .cal .dots { display:flex; gap:2px; align-items:center; height:7px; } .cal .dots i { width:6px; height:6px; border-radius:50%; display:block; } .cal .dots b { font-size:9px; line-height:7px; color:var(--muted); }
+.calgrid { isolation:isolate; }
+.cbars { align-self:stretch; display:flex; flex-direction:column; gap:2px; } .cbar { display:block; height:12px; margin-left:-3px; } .cbar.f { margin-left:3px; border-radius:6px 0 0 6px; } .cbar.l { margin-right:3px; border-radius:0 6px 6px 0; } .cbar.f.l { border-radius:6px; } .cbar.sp { visibility:hidden; }
+.cbl { display:block; position:relative; z-index:2; margin-left:2px; height:12px; line-height:12px; font-size:9px; font-weight:800; color:#fff; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
 .cal .cs { font-size:9px; color:var(--muted); font-weight:600; line-height:1; }
 .cal.past { opacity:.55; } .cal.out { opacity:.28; } .cal.out.past { opacity:.2; }
 .cal.heavy { background:color-mix(in srgb, var(--warn) 24%, var(--surface-2)); }
@@ -333,7 +336,8 @@ function migrate(d) {
   d.events.forEach(e => { if (!['cost', 'income'].includes(e.kind)) e.kind = 'info'; e.amt = +e.amt || 0; e.done = !!e.done; e.time = e.time || ''; e.note = e.note || '';
     if (typeof e.date !== 'string') e.date = iso(new Date());
     e.rep = Object.prototype.hasOwnProperty.call(EV_REPS, e.rep) ? e.rep : 'once'; e.nth = [1, 2, 3, 4, -1].includes(+e.nth) ? +e.nth : 1; e.dow = e.dow >= 0 && e.dow <= 6 ? Math.round(e.dow) : parse(e.date).getDay();
-    e.until = typeof e.until === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.until) ? e.until : ''; e.day = e.day >= 1 && e.day <= 31 ? Math.round(e.day) : parse(e.date).getDate(); });
+    e.until = typeof e.until === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.until) ? e.until : ''; e.day = e.day >= 1 && e.day <= 31 ? Math.round(e.day) : parse(e.date).getDate();
+    e.end = typeof e.end === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.end) && e.end >= e.date ? e.end : ''; });
   d.investments.forEach(v => { v.name = String(v.name || 'Investment'); v.type = String(v.type || 'Other'); v.note = v.note || ''; if (!Array.isArray(v.plan)) v.plan = [];
     v.plan.forEach(x => { x.amt = +x.amt || 0; x.paid = !!x.paid; if (!x.id) x.id = uid(); });
     if (v.rule && typeof v.rule === 'object') { const r = v.rule; r.amt = +r.amt || 0; r.count = r.count == null ? null : +r.count || null; if (typeof r.start !== 'string') r.start = iso(new Date()); if (!r.day) r.day = parse(r.start).getDate(); if (typeof r.n !== 'number') r.n = v.plan.length; } else v.rule = null; });
@@ -403,7 +407,7 @@ function nextOcc(e, from) { // the occurrence after `from`, or null when the rul
   return n && !(e.until && n > e.until) ? n : null;
 }
 function snapEvent(e) { // nth-weekday and month-end series start on the first date that fits the rule
-  if (e.rep === 'nth' || e.rep === 'monthEnd') { const n = nextOcc(Object.assign({}, e, { until:'' }), addDays(e.date, -1)); if (n) e.date = n; }
+  if (e.rep === 'nth' || e.rep === 'monthEnd') { const n = nextOcc(Object.assign({}, e, { until:'' }), addDays(e.date, -1)); if (n) { if (e.end) e.end = addDays(e.end, daysBetween(e.date, n)); e.date = n; } }
 }
 function occurrencesOf(e, fromISO, toISO) { // every date the event happens on within [from, to], starting at its next undone occurrence
   if (!e.rep || e.rep === 'once') return e.date >= fromISO && e.date <= toISO ? [e.date] : [];
@@ -421,7 +425,16 @@ function evRRule(e) { // iCalendar rule text for the .ics export, '' for one-off
     : { daily:'FREQ=DAILY', weekly:'FREQ=WEEKLY', biweekly:'FREQ=WEEKLY;INTERVAL=2', monthly:'FREQ=MONTHLY', yearly:'FREQ=YEARLY', monthEnd:'FREQ=MONTHLY;BYMONTHDAY=-1' }[e.rep];
   return r ? r + (e.until ? ';UNTIL=' + e.until.replace(/-/g, '') : '') : '';
 }
-const evKey = (date, time, title) => date + '|' + (time === '00:00' ? '' : time || '') + '|' + String(title).trim().toLowerCase();
+const evKey = (date, time, title, end) => date + '|' + (time === '00:00' ? '' : time || '') + '|' + String(title).trim().toLowerCase() + '|' + (end || '');
+// multi-day events: e.end is the last day (or ''). Every occurrence of a series keeps the same length; money counts once, on the start date
+const evLen = e => e.end && e.end > e.date ? daysBetween(e.date, e.end) : 0;
+const spanOf = (e, startISO) => { const n = evLen(e); return { start:startISO, end:addDays(startISO, n), days:n + 1 }; };
+const spansIn = (e, a, b) => occurrencesOf(e, addDays(a, -evLen(e)), b).map(s => spanOf(e, s)).filter(x => x.end >= a); // every occurrence whose days touch [a, b]
+function rangeLabel(e) { // '10-14 Jul (5 days)'
+  if (!(evLen(e) > 0)) return ''; const a = parse(e.date), b = parse(e.end), n = evLen(e) + 1, mon = d => d.toLocaleDateString('en-GB', { month:'short' });
+  const same = a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear();
+  return (same ? a.getDate() + '-' + b.getDate() + ' ' + mon(b) : a.getDate() + ' ' + mon(a) + ' - ' + b.getDate() + ' ' + mon(b)) + ' (' + n + ' days)';
+}
 function payBill(d, b, amt, dateStr) { // creates exactly one expense and moves the bill on; returns what undoPay needs
   const exp = { id:uid(), amt, cat:b.cat, acct:b.acct, date:dateStr, note:b.name, billId:b.id, due:b.due, ts:Date.now() };
   d.expenses.push(exp);
@@ -436,7 +449,7 @@ function undoPay(d, u) {
   if (i >= 0) d.bills[i] = u.bill; else d.bills.push(u.bill);
 }
 function doneEvent(d, e, amt, dateStr) { // cost -> expense, income -> income entry under the "Freelance" stream, info -> just ticked
-  const u = { id:e.id, prev:{ amt:e.amt, doneDate:e.doneDate, date:e.date, done:e.done }, expId:null, incId:null, newStream:null };
+  const u = { id:e.id, prev:{ amt:e.amt, doneDate:e.doneDate, date:e.date, end:e.end, done:e.done }, expId:null, incId:null, newStream:null };
   if (e.kind === 'cost') { const x = { id:uid(), amt, cat:e.cat || otherCatId(d), acct:e.acct, date:dateStr, note:e.title, eventId:e.id, ts:Date.now() }; d.expenses.push(x); u.expId = x.id; }
   if (e.kind === 'income') {
     let st = d.streams.find(s => s.name.toLowerCase() === 'freelance');
@@ -445,13 +458,13 @@ function doneEvent(d, e, amt, dateStr) { // cost -> expense, income -> income en
   }
   const adv = e.rep && e.rep !== 'once' ? nextOcc(e, e.date) : null; // a series logs this occurrence only and moves to the next one
   if (amt > 0 && (!adv || !e.amt)) e.amt = amt;
-  e.doneDate = dateStr; if (adv) e.date = adv; else e.done = true;
+  e.doneDate = dateStr; if (adv) { const n = evLen(e); e.date = adv; if (e.end) e.end = addDays(adv, n); } else e.done = true;
   return u;
 }
 function undoEvent(d, u) {
   d.expenses = d.expenses.filter(x => x.id !== u.expId); d.income = d.income.filter(x => x.id !== u.incId);
   if (u.newStream) d.streams = d.streams.filter(s => s.id !== u.newStream);
-  const e = d.events.find(x => x.id === u.id); if (e) { e.done = false; e.amt = u.prev.amt; if (u.prev.date) e.date = u.prev.date; if (u.prev.doneDate === undefined) delete e.doneDate; else e.doneDate = u.prev.doneDate; }
+  const e = d.events.find(x => x.id === u.id); if (e) { e.done = false; e.amt = u.prev.amt; if (u.prev.date) e.date = u.prev.date; if (u.prev.end !== undefined) e.end = u.prev.end; if (u.prev.doneDate === undefined) delete e.doneDate; else e.doneDate = u.prev.doneDate; }
 }
 // money still to go out before the period ends: unpaid bills (overdue included, weekly ones once per occurrence) and undone cost events
 function pendingObligations(d, todayStr, end, start) {
@@ -621,7 +634,7 @@ function handleLaunchParams(search) { // ?quick=<text> (used by the iPhone Short
   try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* preview pages may refuse */ }
   return planUi.form;
 }
-const formFrom = (p, id) => { const date = p.date || today(); return Object.assign({ id, rep:p.type === 'event' && ['weekly', 'monthly', 'yearly'].includes(p.freq) ? p.freq : 'once', nth:1, dow:parse(date).getDay(), until:'' }, p, { date }); };
+const formFrom = (p, id) => { const date = p.date || today(); return Object.assign({ id, rep:p.type === 'event' && ['weekly', 'monthly', 'yearly'].includes(p.freq) ? p.freq : 'once', nth:1, dow:parse(date).getDay(), until:'', end:'' }, p, { date }); };
 
 // ---------- iPhone Shortcuts inbox: planner-inbox.txt lines -> a review list. Pure: nothing here saves anything ----------
 // E|id|YYYY-MM-DD|amount|category|account|note    Q|id|free text    P|id|YYYY-MM-DD|amount|merchant|card
@@ -657,8 +670,9 @@ function parseInbox(text, d, t) {
       const tm = /^(\d{1,2}):(\d{2})$/.exec(p[3] || ''); if (p[3] && !(tm && +tm[1] < 24 && +tm[2] < 60)) return bad();
       const time = tm ? pad(+tm[1]) + ':' + tm[2] : '', rp = (p[5] || '').toLowerCase(), until = okDate(p[6] || '') ? p[6] : '';
       Object.assign(it, { kind:'event', ek:'info', src:'calendar', date:p[2], time:time === '00:00' ? '' : time, name:p[4], rep:['daily', 'weekly', 'biweekly', 'monthly', 'yearly'].includes(rp) ? rp : 'once', until, amt:0 });
-      it.ck = 'ck:' + evKey(it.date, it.time, it.name);
-      if (seen.has(id) || seen.has(it.ck) || inFile.has(it.ck) || d.events.some(x => evKey(x.date, x.time, x.title) === it.ck.slice(3))) { out.dup++; return; }
+      it.end = ''; if (p[7]) { if (okDate(p[7]) && p[7] >= it.date) it.end = p[7] > it.date ? p[7] : ''; else it.flags.push('end date ignored'); } // 8th field: last day of a multi-day event
+      it.ck = 'ck:' + evKey(it.date, it.time, it.name, it.end);
+      if (seen.has(id) || seen.has(it.ck) || inFile.has(it.ck) || d.events.some(x => evKey(x.date, x.time, x.title, x.end) === it.ck.slice(3))) { out.dup++; return; }
       inFile.add(it.ck); out.items.push(it); return;
     }
     if (type === 'Q') {
@@ -687,7 +701,7 @@ function parseInbox(text, d, t) {
 function applyInbox(d, items, importId, t) { // saves the chosen items, tagged so the import can be undone exactly
   const prevLast = d.lastInboxImport;
   items.forEach(it => {
-    const f = { id:null, name:it.name, amt:it.amt, varies:it.varies, freq:it.freq, date:it.date, time:it.time || '', note:'', kind:it.ek || 'info', rep:it.rep, until:it.until, acct:it.acct, cat:it.cat };
+    const f = { id:null, name:it.name, amt:it.amt, varies:it.varies, freq:it.freq, date:it.date, time:it.time || '', note:'', kind:it.ek || 'info', rep:it.rep, until:it.until, end:it.end || '', acct:it.acct, cat:it.cat };
     if (it.kind === 'expense') d.expenses.push({ id:uid(), amt:it.amt, cat:it.cat, acct:it.acct, date:it.date, note:it.note || '', ts:Date.now(), importId });
     else if (it.kind === 'bill') d.bills.push(Object.assign(billFrom(f, it.name, it.amt), { importId }));
     else d.events.push(Object.assign(eventFrom(f, it.name, it.amt), { importId }));
@@ -705,7 +719,7 @@ const catListText = d => d.cats.map(c => c.name).join('\n'), acctListText = d =>
 // ---------- reminders and calendar files (isolated so they are easy to change) ----------
 function asItem(type, o) { // one shape for both bills and events
   return type === 'bill' ? { id:o.id, title:o.name, date:o.due, amt:o.varies ? 0 : o.amt, freq:o.freq, note:'Bill' + (o.varies ? ' (amount varies)' : o.amt ? ' EGP ' + o.amt : '') }
-    : { id:o.id, title:o.title, date:o.date, amt:o.amt, freq:'once', rrule:evRRule(o), note:(o.note ? o.note + '. ' : '') + (o.time ? 'At ' + o.time + '. ' : '') + (o.amt ? 'EGP ' + o.amt : '') };
+    : { id:o.id, title:o.title, date:o.date, end:evLen(o) > 0 ? o.end : '', amt:o.amt, freq:'once', rrule:evRRule(o), note:(o.note ? o.note + '. ' : '') + (o.time ? 'At ' + o.time + '. ' : '') + (o.amt ? 'EGP ' + o.amt : '') };
 }
 function remindersUrl(it) {
   return 'shortcuts://run-shortcut?name=' + encodeURIComponent('Add to Reminders') + '&input=text&text=' + encodeURIComponent(it.title + ' | ' + it.date + ' | ' + (it.amt || ''));
@@ -715,7 +729,7 @@ function icsFor(it, now) {
   const n = now || new Date(), stamp = n.getUTCFullYear() + pad(n.getUTCMonth() + 1) + pad(n.getUTCDate()) + 'T' + pad(n.getUTCHours()) + pad(n.getUTCMinutes()) + pad(n.getUTCSeconds()) + 'Z';
   const rule = { monthly:'MONTHLY', weekly:'WEEKLY', yearly:'YEARLY' }[it.freq];
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Money Planner//EN', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT', 'UID:' + it.id + '@money-planner', 'DTSTAMP:' + stamp,
-    'DTSTART;VALUE=DATE:' + it.date.replace(/-/g, ''), 'SUMMARY:' + esc(it.title), 'DESCRIPTION:' + esc(it.note || ''), rule ? 'RRULE:FREQ=' + rule : it.rrule ? 'RRULE:' + it.rrule : null, 'END:VEVENT', 'END:VCALENDAR']
+    'DTSTART;VALUE=DATE:' + it.date.replace(/-/g, ''), it.end && it.end > it.date ? 'DTEND;VALUE=DATE:' + addDays(it.end, 1).replace(/-/g, '') : null, 'SUMMARY:' + esc(it.title), 'DESCRIPTION:' + esc(it.note || ''), rule ? 'RRULE:FREQ=' + rule : it.rrule ? 'RRULE:' + it.rrule : null, 'END:VEVENT', 'END:VCALENDAR']
     .filter(Boolean).join('\r\n') + '\r\n';
 }
 function downloadText(name, text, mime) {
@@ -873,7 +887,7 @@ function inboxRow(it) {
   const row = h('div', { class:'irow' }, h('input', { type:'checkbox', checked:!!inboxUi.sel[it.id], 'aria-label':'Include ' + title, onchange: e => { inboxUi.sel[it.id] = e.target.checked; renderInboxSheet(); } }),
     h('button', { class:'imain', 'aria-expanded':String(open), onclick: () => { inboxUi.open = open ? null : it.id; renderInboxSheet(); } },
       h('div', { class:'itop' }, h('span', { class:'pill', text:it.src === 'calendar' ? 'Calendar' : KIND_LABEL[it.kind] }), h('span', { class:'ititle', text:title }), h('b', { text:it.amt > 0 ? fmt(it.amt) : it.kind === 'bill' ? 'Varies' : '' })),
-      h('div', { class:'muted', text:dayName(it.date) + (it.src === 'calendar' ? (it.time ? ' \u00b7 ' + it.time : ' \u00b7 All day') + (it.rep !== 'once' ? ' \u00b7 ' + EV_REPS[it.rep] : '') : ' \u00b7 ' + acctOf(it.acct).name) + (it.kind === 'bill' ? ' \u00b7 ' + FREQS[it.freq] : '') }),
+      h('div', { class:'muted', text:dayName(it.date) + (it.end ? ' - ' + dayName(it.end) + ' (' + (daysBetween(it.date, it.end) + 1) + ' days)' : '') + (it.src === 'calendar' ? (it.time ? ' \u00b7 ' + it.time : ' \u00b7 All day') + (it.rep !== 'once' ? ' \u00b7 ' + EV_REPS[it.rep] : '') : ' \u00b7 ' + acctOf(it.acct).name) + (it.kind === 'bill' ? ' \u00b7 ' + FREQS[it.freq] : '') }),
       it.flags.length ? h('div', { class:'iflags' }, ...it.flags.map(f => h('span', { class:'iflag', text:f }))) : null));
   if (!open) return row;
   const edit = h('div', { class:'iedit' });
@@ -932,7 +946,8 @@ const GUIDE = [
     'Add Repeat with Each over the found events. Inside it:',
     'Format Date on the Repeated Item Start Date: custom format yyyy-MM-dd.',
     'Format Date on the Repeated Item Start Date: custom format HH:mm.',
-    'Text: C|, then Current Date formatted yyyyMMddHHmmssSSS, then |, the date, |, the time, |, the Repeated Item Title, then || at the end (the last two fields, repeat and until, stay empty).',
+    'Format Date on the Repeated Item End Date: custom format yyyy-MM-dd. For all-day events iPhone Calendar reports the end as the next midnight, so a camp would look one day too long. If that happens, add Adjust Date (subtract 1 day) on the End Date first, then Format Date on the adjusted date. The app does not subtract anything itself.',
+    'Text: C|, then Current Date formatted yyyyMMddHHmmssSSS, then |, the date, |, the time, |, the Repeated Item Title, then ||| and the formatted End Date (three bars, because the repeat and until fields in between stay empty). One-day events can leave the end as it is, it is ignored when it is the same day.',
     'Append to Text File: planner-inbox.txt in Shortcuts, Make New Line turned on.',
     'After the loop (End Repeat): Show Notification, Calendar sent.',
     'Each occurrence of a repeating Google event arrives as its own dated event. Events already imported are skipped automatically, so it is safe to run this every week. Optionally add it under Automation > Time of Day > Weekly > Run Immediately. All-day events have the time 00:00 and show as all day.']],
@@ -1321,16 +1336,16 @@ function runQuick(text) {
   if (!String(text).trim()) return toast('Type or paste something first');
   planUi.form = formFrom(parseQuick(text, today(), data), null); planUi.quick = ''; planUi.pasteText = ''; planUi.paste = false; renderPlan();
 }
-function newForm(type) { return { id:null, type, name:'', amt:0, varies:false, freq:'monthly', date:today(), time:'', note:'', kind:'info', rep:'once', nth:1, dow:parse(today()).getDay(), until:'', acct:data.defaultAcct, cat:type === 'bill' && data.cats.some(c => c.id === 'c4') ? 'c4' : otherCatId(data) }; }
+function newForm(type) { return { id:null, type, name:'', amt:0, varies:false, freq:'monthly', date:today(), time:'', note:'', kind:'info', rep:'once', nth:1, dow:parse(today()).getDay(), until:'', end:'', acct:data.defaultAcct, cat:type === 'bill' && data.cats.some(c => c.id === 'c4') ? 'c4' : otherCatId(data) }; }
 function formOf(type, o) {
   return type === 'bill' ? { id:o.id, type, name:o.name, amt:o.amt, varies:o.varies, freq:o.freq, date:o.due, time:'', note:'', kind:'info', acct:o.acct, cat:o.cat }
-    : { id:o.id, type, name:o.title, amt:o.amt, varies:false, freq:'once', date:o.date, time:o.time, note:o.note, kind:o.kind, rep:o.rep || 'once', nth:o.nth || 1, dow:o.dow >= 0 ? o.dow : parse(o.date).getDay(), until:o.until || '', acct:o.acct, cat:o.cat || otherCatId(data) };
+    : { id:o.id, type, name:o.title, amt:o.amt, varies:false, freq:'once', date:o.date, time:o.time, note:o.note, kind:o.kind, rep:o.rep || 'once', nth:o.nth || 1, dow:o.dow >= 0 ? o.dow : parse(o.date).getDay(), until:o.until || '', end:o.end || '', acct:o.acct, cat:o.cat || otherCatId(data) };
 }
 // the one place a bill or event is built from a form (the Plan form and the Shortcuts inbox both use it)
 const billFrom = (f, name, amt) => ({ id:f.id || uid(), name, amt, varies:f.varies, freq:f.freq, due:f.date, day:parse(f.date).getDate(), cat:f.cat, acct:f.acct });
 function eventFrom(f, name, amt) {
   const e = { id:f.id || uid(), title:name, date:f.date, time:f.time || '', note:(f.note || '').trim(), kind:f.kind, amt, acct:f.acct, cat:f.cat, done:false,
-    rep:f.rep || 'once', nth:+f.nth || 1, dow:f.dow >= 0 ? +f.dow : parse(f.date).getDay(), until:f.until || '', day:parse(f.date).getDate() };
+    rep:f.rep || 'once', nth:+f.nth || 1, dow:f.dow >= 0 ? +f.dow : parse(f.date).getDay(), until:f.until || '', day:parse(f.date).getDate(), end:f.end && f.end >= f.date ? f.end : '' };
   snapEvent(e); return e;
 }
 function saveForm(f) {
@@ -1338,6 +1353,7 @@ function saveForm(f) {
   if (!name) return toast('Give it a name');
   if (!f.date) return toast('Pick a date');
   if (f.type === 'bill' && !f.varies && !(amt > 0)) return toast('Enter the bill amount, or tick "Amount varies"');
+  if (f.type === 'event' && f.end && f.end < f.date) return toast('The event ends before it starts');
   if (f.type === 'event' && f.rep !== 'once' && f.until && f.until < f.date) return toast('The end date is before the start');
   if (f.type === 'bill') {
     const old = data.bills.find(b => b.id === f.id), b = billFrom(f, name, amt);
@@ -1380,12 +1396,14 @@ function planForm(f) {
     card.append(h('div', { class:'pf-l', text:'What is it' }), h('select', { 'aria-label':'Kind', onchange: e => { f.kind = e.target.value; renderPlan(); } },
       h('option', { value:'info', text:'Just a reminder', selected:f.kind === 'info' }), h('option', { value:'cost', text:'Expected cost', selected:f.kind === 'cost' }), h('option', { value:'income', text:'Expected income (freelance)', selected:f.kind === 'income' })),
       h('div', { class:'pf-l', text:f.rep === 'once' ? 'Date' : 'Starts on' }), h('input', { type:'date', value:f.date, onchange: e => { f.date = e.target.value; if (f.rep === 'nth') f.dow = f.date ? parse(f.date).getDay() : f.dow; renderPlan(); } }),
+      h('div', { class:'pf-l', text:'Ends on (optional)' }), h('input', { type:'date', value:f.end || '', 'aria-label':'Event ends on', min:f.date, onchange: e => { f.end = e.target.value; } }),
+      h('div', { class:'muted', style:'margin-top:6px', text:'Leave empty for a single day.' }),
       h('div', { class:'pf-l', text:'Time (optional)' }), h('input', { type:'time', value:f.time, onchange:set('time') }),
       h('div', { class:'pf-l', text:'Repeat' }), h('select', { 'aria-label':'Repeat', onchange: e => { f.rep = e.target.value; if (f.rep === 'nth' && f.date) f.dow = parse(f.date).getDay(); renderPlan(); } }, ...Object.keys(EV_REPS).map(k => h('option', { value:k, text:EV_REPS[k], selected:k === f.rep }))));
     if (f.rep === 'nth') card.append(h('div', { class:'row', style:'margin-top:8px;margin-bottom:0' },
       h('select', { class:'grow', 'aria-label':'Which one', onchange: e => { f.nth = +e.target.value; } }, ...[1, 2, 3, 4, -1].map(n => h('option', { value:n, text:NTH_NAMES[n], selected:n === +f.nth }))),
       h('select', { class:'grow', 'aria-label':'Weekday', onchange: e => { f.dow = +e.target.value; } }, ...DOW_NAMES.map((n, i) => h('option', { value:i, text:n, selected:i === +f.dow })))));
-    if (f.rep !== 'once') card.append(h('div', { class:'pf-l', text:'Ends on (optional)' }), h('input', { type:'date', value:f.until || '', 'aria-label':'Ends on', onchange: e => { f.until = e.target.value; } }),
+    if (f.rep !== 'once') card.append(h('div', { class:'pf-l', text:'Repeat until (optional)' }), h('input', { type:'date', value:f.until || '', 'aria-label':'Repeat until', onchange: e => { f.until = e.target.value; } }),
       h('div', { class:'muted', style:'margin-top:6px', text:'Ticking it done logs one occurrence; the series carries on. Edit and delete apply to the whole series.' }));
     card.append(h('div', { class:'pf-l', text:'Note (optional)' }), h('input', { value:f.note, oninput:set('note') }));
   }
@@ -1442,10 +1460,10 @@ function instRow(it) { // an investment installment in the Due soon checklist
 }
 function planRow(it, withTick) {
   if (it.type === 'inst') return instRow(it);
-  const o = it.obj, key = (withTick ? 'd:' : 'l:') + o.id, t = today(), isBill = it.type === 'bill', late = it.date < t, n = daysBetween(it.date, t);
+  const o = it.obj, key = (withTick ? 'd:' : 'l:') + o.id, t = today(), isBill = it.type === 'bill', ongoing = !isBill && !o.done && o.end && o.end >= t && o.date < t && !it.days, late = it.date < t && !ongoing, n = daysBetween(it.date, t);
   const name = isBill ? o.name : o.title, amtTxt = isBill ? (o.varies ? 'varies' : fmt(o.amt)) : (o.amt > 0 ? (o.kind === 'income' ? '+' : '') + fmt(o.amt) : '');
-  const when = late ? h('span', { class:'late-t', text:n + (n === 1 ? ' day late' : ' days late') }) : it.date === t ? 'Today' : it.date === addDays(t, 1) ? 'Tomorrow' : longDay(it.date);
-  const sub = h('div', { class:'s' }, when, ' · ' + (isBill ? FREQS[o.freq] + (data.accounts.length > 1 ? ' · ' + acctOf(o.acct).name : '') : (o.kind === 'cost' ? 'Cost' : o.kind === 'income' ? 'Income' : 'Event') + (o.time ? ' · ' + o.time : '') + (repLabel(o) ? ' · ' + repLabel(o) : '')));
+  const when = late ? h('span', { class:'late-t', text:n + (n === 1 ? ' day late' : ' days late') }) : ongoing ? 'In progress' : it.date === t ? 'Today' : it.date === addDays(t, 1) ? 'Tomorrow' : longDay(it.date);
+  const sub = h('div', { class:'s' }, when, ' · ' + (isBill ? FREQS[o.freq] + (data.accounts.length > 1 ? ' · ' + acctOf(o.acct).name : '') : (o.kind === 'cost' ? 'Cost' : o.kind === 'income' ? 'Income' : 'Event') + (o.time ? ' · ' + o.time : '') + (it.days > 1 ? ' · day ' + it.dayN + ' of ' + it.days : rangeLabel(o) ? ' · ' + rangeLabel(o) : '') + (repLabel(o) ? ' · ' + repLabel(o) : '')));
   const row = h('div', { class:'prow' },
     withTick ? h('button', { class:'tick' + (late ? ' late' : ''), 'aria-label':'Mark done: ' + name, onclick: () => tickItem(it) }, h('i')) : (!isBill && o.done ? h('span', { class:'tick done' }, h('i', {}, icon('check', 16))) : h('span', { class:'tile sm', style:'margin:0 4px 0 6px;--h:' + (isBill ? hueOf(catOf(o.cat)) : 215) }, icon(isBill ? CAT_ICON[o.cat] || 'tag' : 'cal', 18))),
     h('button', { class:'pbody', onclick: () => { planUi.open = planUi.open === key ? null : key; planUi.pay = null; renderPlan(); } }, h('div', { class:'t', style:!isBill && o.done ? 'text-decoration:line-through;opacity:.6' : '', text:name }), sub),
@@ -1519,12 +1537,13 @@ function itemsInRange(d, a, b) {
     if (x.billId) r.bills.push({ bill:d.bills.find(k => k.id === x.billId) || null, date:x.date, amt:x.amt, name:x.note, done:true });
     else if (!x.eventId) r.spent.push(x);
     else { const ev = d.events.find(k => k.id === x.eventId); if (ev && ev.rep && ev.rep !== 'once' && ev.date !== x.date) r.events.push({ ev, date:x.date, amt:x.amt, done:true, logged:true, next:false }); } }); // one logged occurrence of a series
-  d.events.forEach(e => occurrencesOf(e, a, b).forEach(date => { const r = map[date]; if (r) (e.kind === 'income' ? r.income : r.events).push({ ev:e, date, amt:e.amt, done:e.done, next:date === e.date && !e.done }); }));
+  d.events.forEach(e => spansIn(e, a, b).forEach(sp => { for (let k = 0; k < sp.days; k++) { const date = addDays(sp.start, k), r = map[date]; if (!r) continue; // a multi-day event is listed on each of its days; the money only on the first
+    (e.kind === 'income' ? r.income : r.events).push({ ev:e, date, amt:e.amt, done:e.done, next:k === 0 && sp.start === e.date && !e.done, span:sp, dayN:k + 1, days:sp.days, cont:k > 0 }); } }));
   (d.investments || []).forEach(v => v.plan.forEach(x => { const date = x.paid ? (x.paidDate || x.date) : x.date, r = map[date];
     if (r) r.installs.push({ inv:v, item:x, date, done:x.paid, amt:x.paid ? ((d.contribs || []).find(c => c.id === x.contribId) || x).amt : x.amt }); }));
   Object.keys(map).forEach(k => { const r = map[k];
-    r.outTotal = r.bills.reduce((t, x) => t + x.amt, 0) + r.events.reduce((t, x) => t + (x.ev.kind === 'cost' ? x.amt : 0), 0) + r.installs.reduce((t, x) => t + x.amt, 0);
-    r.inTotal = r.income.reduce((t, x) => t + x.amt, 0); });
+    r.outTotal = r.bills.reduce((t, x) => t + x.amt, 0) + r.events.reduce((t, x) => t + (x.ev.kind === 'cost' && !x.cont ? x.amt : 0), 0) + r.installs.reduce((t, x) => t + x.amt, 0);
+    r.inTotal = r.income.reduce((t, x) => t + (x.cont ? 0 : x.amt), 0); });
   return map;
 }
 const itemsByDay = (d, year, month) => itemsInRange(d, iso(new Date(year, month, 1)), iso(new Date(year, month + 1, 0))); // month is 0-based
@@ -1538,7 +1557,7 @@ function calPanel(date, r) {
     h('button', { class:'link', style:'flex:none', onclick: () => { planUi.form = newForm('bill'); planUi.form.date = date; renderPlan(); const f = $('planForm'); if (f) f.scrollIntoView({ block:'start' }); } }, icon('plus', 18), 'Add here')));
   let n = 0; const add = el => { n++; card.append(el); };
   r.bills.forEach(x => add(x.done ? doneRow(x.name || (x.bill && x.bill.name) || 'Bill', h('span', {}, 'Paid'), x.amt) : planRow({ type:'bill', obj:x.bill, date:x.date }, x.next)));
-  r.events.concat(r.income).forEach(x => add(x.logged ? doneRow(x.ev.title, h('span', {}, 'Done'), x.amt) : planRow({ type:'event', obj:x.ev, date:x.date }, x.next)));
+  r.events.concat(r.income).forEach(x => add(x.logged ? doneRow(x.ev.title, h('span', {}, 'Done'), x.amt) : planRow({ type:'event', obj:x.ev, date:x.date, dayN:x.dayN, days:x.days }, x.next)));
   r.installs.forEach(x => add(x.done ? doneRow(x.inv.name, h('span', {}, h('span', { class:'chipt', text:'Invest' }), ' Invested'), x.amt) : planRow({ type:'inst', obj:x.item, inv:x.inv, date:x.date }, true)));
   if (r.spent.length) {
     card.append(h('div', { class:'grp', text:'Spent · ' + fmt(r.spentTotal) }));
@@ -1547,6 +1566,11 @@ function calPanel(date, r) {
   }
   if (!n) card.append(h('div', { class:'muted', text:date < t ? 'Nothing recorded for this day.' : 'Nothing planned for this day.' }));
   return card;
+}
+function calBar(o, date) { // one day-cell piece of a multi-day bar; the label sits on the first cell of each week segment and runs across the rest
+  const first = date === o.s, last = date === o.e, n = daysBetween(o.s, o.e) + 1, k = n === 1 ? 6 : 3;
+  return h('span', { class:'cbar' + (first ? ' f' : '') + (last ? ' l' : ''), style:'background:' + o.it.col },
+    first ? h('span', { class:'cbl', style:'width:calc(' + n * 100 + '% + ' + (n * k + 3 * (n - 1) - 10) + 'px)', text:o.it.ev.title }) : null);
 }
 function renderCalendar(s) {
   const t = today();
@@ -1562,14 +1586,24 @@ function renderCalendar(s) {
     h('button', { class:'today', text:'Today', onclick: () => { const d = parse(t); calGo(d.getFullYear(), d.getMonth(), t); } })));
   const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   card.append(h('div', { class:'calwk', 'aria-hidden':'true' }, ...[0, 1, 2, 3, 4, 5, 6].map(i => h('span', { text:names[(ws + i) % 7] }))));
+  // multi-day events are drawn as bars inside each day cell (so they follow any week start), with lanes shared across a week row
+  const multi = []; data.events.forEach(e => spansIn(e, g.start, g.end).forEach(sp => { if (sp.days > 1) multi.push({ ev:e, sp, col:e.kind === 'income' ? CAL_COL.inc : CAL_COL.event }); }));
+  multi.sort((a, b) => a.sp.start.localeCompare(b.sp.start) || b.sp.days - a.sp.days);
+  const rowLanes = []; for (let ri = 0; ri < g.rows; ri++) {
+    const rs = addDays(g.start, ri * 7), re = addDays(rs, 6), lanes = [];
+    multi.forEach(it => { if (it.sp.end < rs || it.sp.start > re) return; const seg = { s:it.sp.start < rs ? rs : it.sp.start, e:it.sp.end > re ? re : it.sp.end, it}; let ln = 0;
+      while (lanes[ln] && lanes[ln].some(o => !(o.e < seg.s || o.s > seg.e))) ln++; (lanes[ln] = lanes[ln] || []).push(seg); });
+    rowLanes.push(Array.from({ length:Math.min(lanes.length, 3) }, (_, k) => lanes[k])); }
   const grid = h('div', { class:'calgrid ' + (planUi.calDir || '') }); planUi.calDir = '';
   for (let i = 0; i < g.rows * 7; i++) {
     const date = addDays(g.start, i), r = map[date], dt = parse(date), inMonth = date.slice(0, 7) === mk, past = date < t;
-    const cols = r.bills.map(() => CAL_COL.bill).concat(r.events.map(() => CAL_COL.event), r.installs.map(() => CAL_COL.inst), r.income.map(() => CAL_COL.inc)), cnt = cols.length;
+    const single = x => !(x.days > 1), cols = r.bills.map(() => CAL_COL.bill).concat(r.events.filter(single).map(() => CAL_COL.event), r.installs.map(() => CAL_COL.inst), r.income.filter(single).map(() => CAL_COL.inc)),
+      cnt = cols.length + r.events.length + r.income.length - r.events.filter(single).length - r.income.filter(single).length, lanes = rowLanes[Math.floor(i / 7)];
     const label = dt.toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long' }) + ', ' + cnt + (cnt === 1 ? ' item' : ' items') + (r.outTotal > 0 ? ', ' + fmt(r.outTotal).replace('EGP ', '') + ' out' : '') + (r.inTotal > 0 ? ', ' + fmt(r.inTotal).replace('EGP ', '') + ' in' : '') + (past && showSpend() && r.spentTotal > 0 ? ', ' + fmt(r.spentTotal).replace('EGP ', '') + ' spent' : '');
-    grid.append(h('button', { class:'cal' + (past ? ' past' : '') + (inMonth ? '' : ' out') + (date === t ? ' now' : '') + (date === planUi.calSel ? ' sel' : '') + (r.outTotal > thr ? ' heavy' : ''), 'aria-label':label, 'aria-pressed':String(date === planUi.calSel),
+    grid.append(h('button', { class:'cal' + (past ? ' past' : '') + (inMonth ? '' : ' out') + (date === t ? ' now' : '') + (date === planUi.calSel ? ' sel' : '') + (r.outTotal > thr ? ' heavy' : ''), 'aria-label':label, 'aria-pressed':String(date === planUi.calSel), style:lanes.length ? 'position:relative;z-index:' + (10 - i % 7) : '',
       onclick: () => { if (inMonth) { planUi.calSel = date; renderPlan(); } else calGo(dt.getFullYear(), dt.getMonth(), date); } },
-      h('span', { class:'dn', text:dt.getDate() }), h('span', { class:'dots' }, ...cols.slice(0, 4).map(c => h('i', { style:'background:' + c })), cnt > 4 ? h('b', { text:'+' }) : null),
+      h('span', { class:'dn', text:dt.getDate() }), h('span', { class:'dots' }, ...cols.slice(0, 4).map(c => h('i', { style:'background:' + c })), cols.length > 4 ? h('b', { text:'+' }) : null),
+      lanes.length ? h('span', { class:'cbars' }, ...lanes.map(ln => { const o = (ln || []).find(x => x.s <= date && date <= x.e); return o ? calBar(o, date) : h('span', { class:'cbar sp' }); })) : null,
       past && showSpend() && r.spentTotal > 0 ? h('span', { class:'cs', text:short(r.spentTotal) }) : null));
   }
   card.append(grid);
@@ -2696,6 +2730,26 @@ if (location.hash === '#test') {
   eq([CU.events.length, CU.events[0].rep, CU.events[0].until, CU.events[0].time, CU.events[1].time, CU.events[0].kind, CU.events[0].importId], [2, 'weekly', '2026-07-31', '18:30', '', 'info', 'impc'], 'imported calendar lines become events with their repeat rule');
   eq([parseInbox(ctext.replace('C|1|', 'C|77|'), CU, IBT).items.length, (CU.events = [], parseInbox(ctext.replace('C|1|', 'C|77|'), CU, IBT).items.length)], [0, 0], 'a new run id for the same content is still skipped, even if the event was deleted');
   undoInbox(CU, cu); eq([JSON.stringify(CU), parseInbox(ctext, CU, IBT).items.length], [CU0, 2], 'undo covers calendar lines and lets them come back');
+  }
+  { // ---- multi-day events ----
+  const mk = (o, amt) => eventFrom(Object.assign({ date:'2026-06-28', kind:'info', acct:'a1', cat:'c1' }, o), 'Camp', amt || 0);
+  eq([spanOf(mk({ end:'2026-07-02' }), '2026-06-28'), spanOf(mk({ end:'2027-01-02', date:'2026-12-30' }), '2026-12-30'), spanOf(mk({}), '2026-06-28').days], [{ start:'2026-06-28', end:'2026-07-02', days:5 }, { start:'2026-12-30', end:'2027-01-02', days:4 }, 1], 'spanOf across a month, a year and for a one-day event');
+  eq([mk({ end:'2026-06-20' }).end, mk({ end:'2026-06-28' }).end], ['', '2026-06-28'], 'an end before the start is dropped');
+  const wk = mk({ rep:'weekly', end:'2026-06-30' }); eq(spansIn(wk, '2026-07-04', '2026-07-12').map(s => s.start + '>' + s.end), ['2026-07-05>2026-07-07', '2026-07-12>2026-07-14'], 'a recurring span keeps its length, and one that began before the window still shows');
+  const CD = bd({ events:[mk({ kind:'cost', end:'2026-07-02' }, 6000)] }), ci = itemsInRange(CD, '2026-06-01', '2026-07-31');
+  eq([Object.keys(ci).filter(k => ci[k].events.length), ci['2026-06-28'].outTotal, ci['2026-06-30'].outTotal, ci['2026-07-02'].events[0].dayN, ci['2026-07-02'].events[0].days, ci['2026-06-28'].events[0].next, ci['2026-06-29'].events[0].next],
+    [['2026-06-28', '2026-06-29', '2026-06-30', '2026-07-01', '2026-07-02'], 6000, 0, 5, 5, true, false], 'every day of the span is listed, the money and the tick only on the first day');
+  eq([committedByMonth(CD, '2026-06-01', 2).map(r => r.events), pendingObligations(CD, '2026-06-28', '2026-07-31', '2026-06-01')], [[6000, 0], 6000], 'a 5-day 6000 event counts once in committed and pending');
+  const TD2 = bd({ events:[mk({ rep:'weekly', end:'2026-07-02', kind:'cost' }, 100)] }), TD0 = JSON.stringify(TD2), tu = doneEvent(TD2, TD2.events[0], 100, '2026-06-28');
+  eq([TD2.events[0].date, TD2.events[0].end], ['2026-07-05', '2026-07-09'], 'ticking a series moves the start and the end together'); undoEvent(TD2, tu); eq(JSON.stringify(TD2), TD0, 'undo restores both');
+  const ics = icsFor(asItem('event', mk({ end:'2026-07-02' })), new Date(0)); eq([ics.includes('DTSTART;VALUE=DATE:20260628\r\n'), ics.includes('DTEND;VALUE=DATE:20260703\r\n'), icsFor(asItem('event', mk({})), new Date(0)).includes('DTEND')], [true, true, false], '.ics end is exclusive (the day after)');
+  const mm = migrate({ cats:defaults().cats, expenses:[], income:[], streams:[], startDay:1, events:[{ id:'m1', title:'A', date:'2026-06-10', kind:'info' }, { id:'m2', title:'B', date:'2026-06-10', end:'2026-06-01', kind:'info' }, { id:'m3', title:'C', date:'2026-06-10', end:'2026-06-12', kind:'info' }] });
+  eq([mm.events.map(e => e.end), JSON.stringify(migrate(JSON.parse(JSON.stringify(mm))).events) === JSON.stringify(mm.events)], [['', '', '2026-06-12'], true], 'migration adds end, cleans a bad one, and is idempotent');
+  const cl = s => parseInbox(s, ib(), IBT), c8 = cl('C|1|2026-06-12||Camp|||2026-06-16').items[0];
+  eq([c8.end, c8.name, c8.rep, cl('C|2|2026-06-12|10:00|Old|weekly|2026-07-31').items[0].end, cl('C|3|2026-06-12||X|||2026-06-12').items[0].end, cl('C|4|2026-06-12||X|||2026-06-01').items[0].flags, cl('C|5|2026-06-12||X|||nope').items[0].end], ['2026-06-16', 'Camp', 'once', '', '', ['end date ignored'], ''], 'C line with an end date; old 7-field lines still work; bad or same-day ends are ignored');
+  eq(cl('C|1|2026-06-12||Camp|||2026-06-16\nC|2|2026-06-12||Camp|||2026-06-14').items.length, 2, 'same title and start with different ends are two events');
+  const CX = ib(), CX0 = JSON.stringify(CX), cxu = applyInbox(CX, cl('C|1|2026-06-12||Camp|||2026-06-16').items, 'impd', IBT);
+  eq([CX.events[0].end, CX.events[0].date, parseInbox('C|9|2026-06-12||Camp|||2026-06-16', CX, IBT).items.length], ['2026-06-16', '2026-06-12', 0], 'imported end is saved and re-import is skipped'); undoInbox(CX, cxu); eq(JSON.stringify(CX), CX0, 'undo removes it');
   }
   console.log('self-check finished (no assertion errors above = pass)');
 }
