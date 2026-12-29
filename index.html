@@ -2588,5 +2588,6 @@ if (location.hash === '#test') {
   console.log('self-check finished (no assertion errors above = pass)');
 }
 </script>
+<script>if ('serviceWorker' in navigator && location.protocol.startsWith('http')) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
 </body>
 </html>
