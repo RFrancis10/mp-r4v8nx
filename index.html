@@ -256,6 +256,15 @@ details.card ol { padding-left:20px; margin:8px 0; } details.card li { margin-bo
 .warnchart .wc-grid { stroke:var(--line); stroke-width:1; } .warnchart .wc-zero { stroke:var(--text); stroke-width:1; opacity:.55; } .warnchart .wc-thr { stroke:var(--warn); stroke-width:1.2; stroke-dasharray:4 3; }
 .warnchart .wc-line { fill:none; stroke:var(--accent); stroke-width:2; stroke-linejoin:round; } .warnchart .wc-bad { stroke:var(--bad); stroke-width:3; } .warnchart .wc-shade { fill:var(--bad); opacity:.2; } .warnchart .wc-today { stroke:var(--text); stroke-width:1.5; stroke-dasharray:3 3; }
 .chartsvg .wflag { fill:var(--bad); }
+#inboxsheet { position:fixed; inset:0; z-index:8; background:rgba(5,12,11,.55); overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch; padding:calc(12px + env(safe-area-inset-top)) 12px 0; }
+#inboxsheet .sheet { max-width:520px; margin:0 auto; background:var(--surface); color:var(--text); border-radius:22px 22px 0 0; padding:18px 16px 0; min-height:calc(100vh - 24px - env(safe-area-inset-top)); box-shadow:var(--shadow); }
+.sheet-h { font-size:20px; font-weight:800; margin-bottom:8px; } .sheet-f { position:sticky; bottom:0; background:var(--surface); padding:12px 0 calc(14px + env(safe-area-inset-bottom)); margin-top:10px; }
+.irow { display:flex; align-items:center; gap:8px; border-bottom:1px solid var(--line); } .irow .imain { flex:1; min-width:0; text-align:left; background:transparent; padding:10px 4px; }
+.itop { display:flex; align-items:center; gap:8px; } .ititle { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:700; }
+.iflags { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; } .iflag { font-size:11px; font-weight:700; color:var(--warn); background:color-mix(in srgb, var(--warn) 14%, transparent); border-radius:99px; padding:2px 8px; }
+.iedit { display:grid; gap:8px; padding:8px 0 12px 32px; border-bottom:1px solid var(--line); }
+.guide { margin-top:14px; } .guide summary { cursor:pointer; font-weight:800; min-height:44px; display:flex; align-items:center; color:var(--accent); } .guide h3 { font-size:14px; margin:14px 0 4px; } .guide ol { margin:0; padding-left:20px; font-size:14px; } .guide li { margin-bottom:6px; }
+.copybox { width:100%; background:var(--surface-2); border:0; border-radius:14px; padding:10px 14px; font:inherit; font-size:16px; color:inherit; resize:none; }
 #bubble .bb { flex-wrap:wrap; } #bubble .bb button { flex:1 1 auto; min-width:0; }
 
 /* ---------- tab bar + toast ---------- */
@@ -288,12 +297,14 @@ nav button { padding:8px 6px; } nav button span.l { display:none; } nav button.o
     <div class="savebar"><button class="main" id="saveBtn"><span id="saveIc"></span>Save expense</button></div>
     <h2 class="sec" style="margin-top:12px">Recent</h2>
     <div class="card" id="recent"></div>
+    <div class="card" id="inboxcard"></div>
   </section>
   <section id="month"></section>
   <section id="invest"></section>
   <section id="plan"></section>
   <section id="settings"></section>
 </main>
+<input type="file" id="inboxfile" accept=".txt,text/plain" tabindex="-1" aria-hidden="true" style="position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0">
 <div id="toast"></div>
 <nav id="tabs"></nav>
 
@@ -302,9 +313,9 @@ nav button { padding:8px 6px; } nav button span.l { display:none; } nav button.o
 const KEY = 'planner.v1';
 let memory = null; // fallback if localStorage is blocked
 function defaults() {
-  const c = [['Food & Groceries','ðŸ›’'],['Eating Out','ðŸ”'],['Transport','ðŸš—'],['Bills & Utilities','ðŸ’¡'],['Shopping','ðŸ›ï¸'],['Health','ðŸ’Š'],['Fun','ðŸŽ‰'],['Other','ðŸ“¦']];
+  const c = [['Food & Groceries','🛒'],['Eating Out','🍔'],['Transport','🚗'],['Bills & Utilities','💡'],['Shopping','🛍️'],['Health','💊'],['Fun','🎉'],['Other','📦']];
   return { startDay:1, accent:'#0f9d8a', lastBackup:null, expenses:[], income:[], streams:[], transfers:[], adjustments:[], investments:[], contribs:[], bills:[], events:[],
-    accounts:[{ id:'a1', name:'Main', type:'debit', start:0, limit:0, hue:200 }], defaultAcct:'a1', mascot:mascotDefaults(), buffer:0,
+    accounts:[{ id:'a1', name:'Main', type:'debit', start:0, limit:0, hue:200 }], defaultAcct:'a1', mascot:mascotDefaults(), buffer:0, importedIds:[], lastInboxImport:'',
     cats:c.map((x,i) => ({ id:'c'+(i+1), name:x[0], emoji:x[1], budget:0 })) };
 }
 const ACCT_HUES = [200, 150, 25, 265, 330, 48];
@@ -327,6 +338,7 @@ function migrate(d) {
   d.contribs.forEach(c => { c.kind = c.kind === 'out' ? 'out' : 'in'; c.units = c.units > 0 ? +c.units : null; c.planItem = c.planItem || null; c.note = c.note || ''; });
   d.investments.forEach(v => ensureHorizon(v, iso(new Date())));
   d.buffer = +d.buffer > 0 ? +d.buffer : 0; d.streams.forEach(s => { s.payDay = s.payDay >= 1 && s.payDay <= 28 ? Math.round(s.payDay) : null; });
+  d.importedIds = (Array.isArray(d.importedIds) ? d.importedIds.filter(x => typeof x === 'string') : []).slice(-3000); d.lastInboxImport = typeof d.lastInboxImport === 'string' ? d.lastInboxImport : '';
   migrateMascot(d);
   return d;
 }
@@ -490,7 +502,7 @@ const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'frida
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const MON_RE = '(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*';
 const CAT_WORDS = [[/electric|water|\bgas\b|internet|phone|rent|wifi|mobile/, 'c4'], [/netflix|spotify|cinema|shahid|youtube/, 'c7'], [/doctor|pharmacy|dentist|clinic/, 'c6'],
-  [/uber|fuel|petrol|taxi|metro/, 'c3'], [/supermarket|grocer|carrefour|spinneys/, 'c1']];
+  [/uber|careem|fuel|petrol|taxi|metro/, 'c3'], [/supermarket|grocer|carrefour|spinneys|seoudi/, 'c1']];
 function nextDayOfMonth(day, todayStr) {
   const t = parse(todayStr), at = m => new Date(t.getFullYear(), m, Math.min(day, new Date(t.getFullYear(), m + 1, 0).getDate()));
   let c = at(t.getMonth()); if (iso(c) < todayStr) c = at(t.getMonth() + 1);
@@ -538,7 +550,7 @@ function parseQuick(text, todayStr, d) {
   const a = original.replace(/(?:card|acc(?:oun)?t|a\/c)\s*(?:no\.?|number)?\s*(?:ending(?: in| with)?)?\s*[x*]*\d+/gi, ' ').replace(/[x*]{2,}\d+|\bx\d{3,}\b|\b\d{8,}\b|\d{4}-\d{2}-\d{2}/gi, ' ')
     .replace(/\b\d{1,2}(?:st|nd|rd|th)\b/gi, ' ').replace(new RegExp('\\b\\d{1,2}\\s+(?:of\\s+)?' + MO, 'gi'), ' ').replace(new RegExp(MO + '\\.?\\s+\\d{1,2}\\b', 'gi'), ' ')
     .replace(/\b\d{1,2}:\d{2}\b|\b\d{1,2}\s*(?:am|pm)\b|\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/gi, ' ');
-  const re = /(?:(egp|le|l\.e\.?|Â£)\s*)?(\d[\d,]*(?:\.\d+)?)(?:\s*(egp|le|l\.e\.?|pounds?)\b)?/gi; let best = null;
+  const re = /(?:(egp|le|l\.e\.?|£)\s*)?(\d[\d,]*(?:\.\d+)?)(?:\s*(egp|le|l\.e\.?|pounds?)\b)?/gi; let best = null;
   while ((m = re.exec(a))) {
     const v = parseFloat(m[2].replace(/,/g, '')); if (!(v > 0)) continue;
     const pre = a.slice(Math.max(0, m.index - 28), m.index).toLowerCase();
@@ -556,7 +568,7 @@ function parseQuick(text, todayStr, d) {
   out.cat = (byName && byName.id) || (kw && d.cats.some(c => c.id === kw[1]) ? kw[1] : '') || (out.type === 'bill' && d.cats.some(c => c.id === 'c4') ? 'c4' : otherCatId(d));
   // name: what is left once the pieces above are removed
   const stop = /\b(on|at|the|a|an|of|is|was|your|my|me|for|to|in|by|with|every|each|per|due|bill|new|please|remind|reminder|add|ending|card|account|has|been|dear|customer|debited|charged|credited|withdrawn|purchase|payment|from|next|egp|le)\b/gi;
-  let name = raw.replace(/(?:egp|le|l\.e\.?|Â£)?\s*\d[\d,]*(?:\.\d+)?\s*(?:egp|le|pounds?)?/gi, ' ').replace(/[,;:()"!?\/]/g, ' ').replace(stop, ' ').replace(/\s\.|\.\s|\.$/g, ' ').replace(/\s+/g, ' ').trim();
+  let name = raw.replace(/(?:egp|le|l\.e\.?|£)?\s*\d[\d,]*(?:\.\d+)?\s*(?:egp|le|pounds?)?/gi, ' ').replace(/[,;:()"!?\/]/g, ' ').replace(stop, ' ').replace(/\s\.|\.\s|\.$/g, ' ').replace(/\s+/g, ' ').trim();
   out.name = name ? name.charAt(0).toUpperCase() + name.slice(1) : (out.type === 'bill' ? 'Bill' : 'Event');
   if (out.type === 'bill' && !out.date) out.date = '';
   return out;
@@ -570,6 +582,76 @@ function handleLaunchParams(search) { // ?quick=<text> (used by the iPhone Short
   return planUi.form;
 }
 const formFrom = (p, id) => Object.assign({ id }, p, { date:p.date || today() });
+
+// ---------- iPhone Shortcuts inbox: planner-inbox.txt lines -> a review list. Pure: nothing here saves anything ----------
+// E|id|YYYY-MM-DD|amount|category|account|note    Q|id|free text    P|id|YYYY-MM-DD|amount|merchant|card
+const arDigits = s => String(s).replace(/[\u0660-\u0669]/g, c => String(c.charCodeAt(0) - 0x660)).replace(/[\u06f0-\u06f9]/g, c => String(c.charCodeAt(0) - 0x6f0)).replace(/\u066b/g, '.').replace(/\u066c/g, ',');
+function inboxAmount(s) { // 'EGP 1,250.50', '1250.5 EGP' and Arabic-Indic digits all work; 0 means unreadable or not above 0
+  const t = arDigits(s).replace(/e\.?\s?g\.?\s?p\.?|l\.?\s?e\.?(?![a-z])|pounds?|\u062c\u0646\u064a\u0647|\u062c\.?\u0645\.?|[\u00a3$\u20ac]/gi, ' ').replace(/[\s,\u00a0]/g, '');
+  const v = /^\d+(?:\.\d+)?$/.test(t) ? parseFloat(t) : 0; return v > 0 ? v : 0;
+}
+function inboxCat(d, name) { // {id, guessed, byWord}: by name (exact, starts with, contains), then by keyword, else Other
+  const n = String(name || '').trim().toLowerCase(), other = otherCatId(d), cs = d.cats, lo = c => c.name.toLowerCase();
+  if (!n) return { id:other, guessed:true };
+  const c = cs.find(x => lo(x) === n) || (n.length >= 3 && (cs.find(x => lo(x).startsWith(n)) || cs.find(x => n.startsWith(lo(x))))) || (n.length >= 4 && cs.find(x => lo(x).includes(n)));
+  if (c) return { id:c.id, guessed:false };
+  const kw = CAT_WORDS.find(k => k[0].test(n)); if (kw && cs.some(x => x.id === kw[1])) return { id:kw[1], guessed:true, byWord:true };
+  return { id:other, guessed:true };
+}
+function inboxAcct(d, name) { // an account name, or a card name that contains it (or the reverse); empty means the default account
+  const n = String(name || '').trim().toLowerCase(); if (!n) return { id:d.defaultAcct, found:true };
+  const as = d.accounts.slice().sort((a, b) => b.name.length - a.name.length), lo = a => a.name.toLowerCase();
+  const a = as.find(x => lo(x) === n) || as.find(x => lo(x).length >= 2 && n.includes(lo(x))) || (n.length >= 2 && as.find(x => lo(x).includes(n)));
+  return a ? { id:a.id, found:true } : { id:d.defaultAcct, found:false };
+}
+const FLAG_CAT = 'category guessed', FLAG_ACCT = 'account not found', FLAG_DUP = 'looks like a duplicate';
+function parseInbox(text, d, t) {
+  const out = { items:[], bad:[], dup:0 }, seen = new Set(d.importedIds || []), inFile = new Set(), okDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s) && iso(parse(s)) === s;
+  String(text).replace(/^\uFEFF/, '').split(/\r\n|\r|\n/).forEach(line0 => {
+    const line = line0.trim(); if (!line || line[0] === '#') return;
+    const p = line.split('|').map(x => x.trim()), type = p[0].toUpperCase(), id = p[1] || '';
+    const bad = () => out.bad.push(line); if (!id || !/^[EQP]$/.test(type)) return bad();
+    const it = { id, kind:'expense', date:t, amt:0, cat:otherCatId(d), acct:d.defaultAcct, note:'', name:'', freq:'once', varies:false, ek:'', raw:line, flags:[] };
+    if (type === 'Q') {
+      const txt = p.slice(2).join('|').trim(); if (!txt) return bad();
+      const q = parseQuick(txt, t, d); Object.assign(it, { amt:q.amt, cat:q.cat, acct:q.acct, name:q.name, date:q.date || t });
+      if (q.type === 'bill') Object.assign(it, { kind:'bill', freq:q.freq, varies:!(q.amt > 0) });
+      else if (q.kind === 'income') Object.assign(it, { kind:'income', ek:'income' });
+      else if (q.amt > 0 && (!q.date || q.date <= t)) { it.note = q.name; if (q.cat === otherCatId(d)) it.flags.push(FLAG_CAT); }
+      else Object.assign(it, { kind:'event', ek:q.amt > 0 ? 'cost' : 'info' });
+    } else {
+      if (p.length < (type === 'E' ? 6 : 5) || !okDate(p[2])) return bad();
+      const amt = inboxAmount(p[3]); if (!(amt > 0)) return bad();
+      it.date = p[2]; it.amt = amt;
+      if (type === 'E') { const c = inboxCat(d, p[4]); it.cat = c.id; it.note = p.slice(6).join('|').trim(); if (c.guessed) it.flags.push(FLAG_CAT); }
+      else { const c = inboxCat(d, p[4]); it.cat = c.id; it.note = p[4]; if (c.id === otherCatId(d)) it.flags.push(FLAG_CAT); }
+      const a = inboxAcct(d, p[5]); it.acct = a.id; if (!a.found) it.flags.push(FLAG_ACCT);
+      it.name = it.note;
+    }
+    if (seen.has(id) || inFile.has(id)) { out.dup++; return; }
+    inFile.add(id);
+    if (it.kind === 'expense' && d.expenses.some(x => x.amt === it.amt && x.acct === it.acct && x.date === it.date)) it.flags.push(FLAG_DUP);
+    out.items.push(it);
+  });
+  return out;
+}
+function applyInbox(d, items, importId, t) { // saves the chosen items, tagged so the import can be undone exactly
+  const prevLast = d.lastInboxImport;
+  items.forEach(it => {
+    const f = { id:null, name:it.name, amt:it.amt, varies:it.varies, freq:it.freq, date:it.date, time:'', note:'', kind:it.ek || 'info', acct:it.acct, cat:it.cat };
+    if (it.kind === 'expense') d.expenses.push({ id:uid(), amt:it.amt, cat:it.cat, acct:it.acct, date:it.date, note:it.note || '', ts:Date.now(), importId });
+    else if (it.kind === 'bill') d.bills.push(Object.assign(billFrom(f, it.name, it.amt), { importId }));
+    else d.events.push(Object.assign(eventFrom(f, it.name, it.amt), { importId }));
+    d.importedIds.push(it.id);
+  });
+  d.importedIds = d.importedIds.slice(-3000); d.lastInboxImport = t;
+  return { importId, ids:items.map(i => i.id), prevLast };
+}
+function undoInbox(d, u) {
+  ['expenses', 'bills', 'events'].forEach(k => { d[k] = d[k].filter(x => x.importId !== u.importId); });
+  d.importedIds = d.importedIds.filter(x => !u.ids.includes(x)); d.lastInboxImport = u.prevLast;
+}
+const catListText = d => d.cats.map(c => c.name).join('\n'), acctListText = d => d.accounts.map(a => a.name).join('\n');
 
 // ---------- reminders and calendar files (isolated so they are easy to change) ----------
 function asItem(type, o) { // one shape for both bills and events
@@ -618,6 +700,7 @@ const ICONS = {
   palette:'<path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 1.5-2.2-.6-1.3.2-2.8 1.7-2.8H17a4 4 0 0 0 4-4C21 6.5 17 3 12 3z"/><circle cx="7.5" cy="11" r=".8"/><circle cx="10" cy="7.5" r=".8"/><circle cx="15" cy="7.5" r=".8"/>',
   wallet:'<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2"/>', down:'<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>',
   bulb:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>', shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
+  inbox:'<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1 2h6l1-2h5"/>',
   alert:'<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/>',
   trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
   left:'<path d="M15 5l-7 7 7 7"/>', right:'<path d="M9 5l7 7-7 7"/>',
@@ -696,11 +779,12 @@ function renderAdd() {
   const chips = $('chips'); chips.replaceChildren();
   data.cats.forEach(c => chips.append(h('button', { class:'chip' + (c.id === selCat ? ' sel' : ''), onclick: () => { selCat = c.id; renderAdd(); } }, tile(c), h('div', { text:c.name }))));
   $('dateLabel').textContent = chosenDate && chosenDate !== today() ? dayName(chosenDate) : 'Today';
+  $('inboxcard').replaceChildren(...inboxCard());
   const r = $('recent'); r.replaceChildren();
   const last = data.expenses.slice().sort((a, b) => b.date.localeCompare(a.date) || (b.ts || 0) - (a.ts || 0)).slice(0, 5);
   if (!last.length) r.append(h('div', { class:'empty-mini', text:'Nothing logged yet. Your last 5 expenses will show here.' }));
   last.forEach(x => { const c = catOf(x.cat); r.append(h('div', { class:'rrow' }, tile(c, true),
-    h('div', { class:'mid' }, h('div', { style:'font-weight:600', text:c.name }), h('div', { class:'muted', text:(x.note ? x.note + ' Â· ' : '') + dayName(x.date) + (data.accounts.length > 1 ? ' Â· ' + acctOf(x.acct).name : '') })),
+    h('div', { class:'mid' }, h('div', { style:'font-weight:600', text:c.name }), h('div', { class:'muted', text:(x.note ? x.note + ' · ' : '') + dayName(x.date) + (data.accounts.length > 1 ? ' · ' + acctOf(x.acct).name : '') })),
     h('b', { text:fmt(x.amt) }),
     h('button', { class:'icon-btn', title:'Delete', 'aria-label':'Delete expense', onclick: () => { data.expenses = data.expenses.filter(e => e.id !== x.id); save(); renderAdd(); } }, icon('x', 18)))); });
 }
@@ -712,6 +796,98 @@ function addExpense() {
   save();
   $('amount').value = ''; $('note').value = '';
   toast('Saved', true); renderAdd(); $('amount').focus();
+}
+
+// ---------- Shortcuts inbox: file picker, review sheet, import with undo ----------
+const inboxUi = { items:null, bad:[], dup:0, sel:{}, open:null, copy:null };
+const KIND_LABEL = { expense:'Expense', bill:'Bill', event:'Event', income:'Income' };
+function inboxPick() { $('inboxfile').click(); }
+function inboxLoad(text) {
+  const r = parseInbox(text, data, today());
+  Object.assign(inboxUi, { items:r.items, bad:r.bad, dup:r.dup, sel:{}, open:null });
+  r.items.forEach(it => { inboxUi.sel[it.id] = !it.flags.includes(FLAG_DUP); });
+  renderInboxSheet();
+}
+function inboxClose() { const s = $('inboxsheet'); if (s) s.remove(); inboxUi.items = null; }
+function viewsRefresh() { // redraw what is on screen after the data changed (without jumping to the top)
+  renderAdd(); const t = tabNow(); if (t === 'month') renderMonth(); if (t === 'plan') renderPlan(); if (t === 'invest') renderInvest(); if (t === 'settings') renderSettings();
+}
+function inboxImport() {
+  const items = inboxUi.items.filter(it => inboxUi.sel[it.id]); if (!items.length) return toast('Nothing selected');
+  const u = applyInbox(data, items, 'i' + Date.now().toString(36) + uid(), today()); save(); inboxClose(); viewsRefresh();
+  toastUndo('Imported ' + items.length, () => { undoInbox(data, u); save(); viewsRefresh(); });
+  if (BA.booted && !data.mascot.quiet && !BA.tour) bubbleShow({ kind:'auto', auto:true, mood:'happy', text:'Inbox read. ' + items.length + (items.length === 1 ? ' item' : ' items') + ' filed.', buttons:[gotIt()] });
+}
+function inboxRow(it) {
+  const c = catOf(it.cat), showCat = it.kind === 'expense' || it.kind === 'bill' || it.ek === 'cost', open = inboxUi.open === it.id;
+  const title = it.kind === 'expense' ? c.name + (it.note ? ' \u00b7 ' + it.note : '') : it.name;
+  const row = h('div', { class:'irow' }, h('input', { type:'checkbox', checked:!!inboxUi.sel[it.id], 'aria-label':'Include ' + title, onchange: e => { inboxUi.sel[it.id] = e.target.checked; renderInboxSheet(); } }),
+    h('button', { class:'imain', 'aria-expanded':String(open), onclick: () => { inboxUi.open = open ? null : it.id; renderInboxSheet(); } },
+      h('div', { class:'itop' }, h('span', { class:'pill', text:KIND_LABEL[it.kind] }), h('span', { class:'ititle', text:title }), h('b', { text:it.amt > 0 ? fmt(it.amt) : 'Varies' })),
+      h('div', { class:'muted', text:dayName(it.date) + ' \u00b7 ' + acctOf(it.acct).name + (it.kind === 'bill' ? ' \u00b7 ' + FREQS[it.freq] : '') }),
+      it.flags.length ? h('div', { class:'iflags' }, ...it.flags.map(f => h('span', { class:'iflag', text:f }))) : null));
+  if (!open) return row;
+  const edit = h('div', { class:'iedit' });
+  if (showCat) { const cs = h('select', { 'aria-label':'Category', onchange: e => { it.cat = e.target.value; it.flags = it.flags.filter(f => f !== FLAG_CAT); renderInboxSheet(); } }); data.cats.forEach(k => cs.append(h('option', { value:k.id, text:k.name, selected:k.id === it.cat }))); edit.append(cs); }
+  edit.append(acctSelect(it.acct, v => { it.acct = v; it.flags = it.flags.filter(f => f !== FLAG_ACCT); renderInboxSheet(); }));
+  return h('div', {}, row, edit);
+}
+function renderInboxSheet() {
+  let s = $('inboxsheet'); if (!s) { s = h('div', { id:'inboxsheet', role:'dialog', 'aria-modal':'true', 'aria-label':'Review inbox' }); document.body.append(s); bubbleHide(true); }
+  const items = inboxUi.items, n = items.filter(it => inboxUi.sel[it.id]).length, box = h('div', { class:'sheet' });
+  box.append(h('h2', { class:'sheet-h', text:items.length ? items.length + (items.length === 1 ? ' new item' : ' new items') : 'No new items' }));
+  const notes = []; if (inboxUi.dup) notes.push(inboxUi.dup + (inboxUi.dup === 1 ? ' line was' : ' lines were') + ' already imported and skipped.');
+  if (inboxUi.bad.length) notes.push(inboxUi.bad.length + (inboxUi.bad.length === 1 ? ' line' : ' lines') + ' could not be read. First: ' + inboxUi.bad[0].slice(0, 40) + (inboxUi.bad[0].length > 40 ? '...' : ''));
+  if (!items.length && !notes.length) notes.push('The file is empty. Nothing was saved.');
+  notes.forEach(t => box.append(h('div', { class:'muted', style:'margin-bottom:8px', text:t })));
+  if (items.length) box.append(h('div', { class:'muted', style:'margin-bottom:6px', text:'Nothing is saved until you tap Import selected. Tap a row to change its category or account.' }));
+  const list = h('div', { class:'ilist' }); items.forEach(it => list.append(inboxRow(it))); box.append(list);
+  box.append(h('div', { class:'sheet-f' }, h('button', { class:'main', text:items.length ? 'Import selected (' + n + ')' : 'Close', disabled:items.length > 0 && n === 0, onclick: items.length ? inboxImport : inboxClose }),
+    items.length ? h('button', { style:'width:100%;margin-top:8px', text:'Cancel', onclick:inboxClose }) : null));
+  s.replaceChildren(box);
+}
+function inboxCard() {
+  return [secTitle('Shortcuts inbox', 'inbox'), h('div', { class:'muted', style:'margin:-4px 0 12px', text:data.lastInboxImport ? 'Last import: ' + dayName(data.lastInboxImport) + '. Items your iPhone Shortcuts logged wait in a text file until you import them here.' : 'Items your iPhone Shortcuts logged wait in a text file until you import them here.' }),
+    h('button', { style:'width:100%', onclick:inboxPick }, icon('inbox', 20), ' Import inbox')];
+}
+function copyList(text, label) { // clipboard can be blocked, so a visible box is the fallback
+  const show = () => { inboxUi.copy = { label, text }; renderSettings(); };
+  try { navigator.clipboard.writeText(text).then(() => toast(label + ' copied', true), show); } catch (e) { show(); }
+}
+const GUIDE = [
+  ['How it works', ['Each Shortcut adds one line to a text file called planner-inbox.txt in iCloud Drive > Shortcuts. When you open this app you import that file, look over the list, and only then is anything saved. Action names can differ slightly between iOS versions.']],
+  ['0. One-time setup', ['Open Files > iCloud Drive and find the Shortcuts folder. The inbox file lives there.',
+    'You do not have to create the file. The Shortcut action Append to Text File makes planner-inbox.txt in that folder the first time it runs. Files on iPhone cannot create a blank text document, so do not try.',
+    'If your iOS has no Append to Text File: use Get File (planner-inbox.txt, turn off Error If Not Found), then Combine Text (old text, a new line, your new line), then Save File (turn off Ask Where To Save, turn on Overwrite).']],
+  ['Shortcut 1: Log expense', ['New Shortcut, name it Log expense. Add these actions in order:',
+    'Ask for Input: type Number, prompt Amount in EGP.',
+    'Text action: tap Copy my category list above and paste it in. Then Split Text (by New Lines), then Choose from List using the split result.',
+    'Optional: do the same with Copy my account list for a second Choose from List.',
+    'Format Date on Current Date: custom format yyyy-MM-dd. Add another Format Date on Current Date: custom format yyyyMMddHHmmssSSS. That second one is the unique id.',
+    'Text: E|id|date|amount|category|account| using the variables above (tap each spot and pick the variable). The | is the vertical bar character, with no spaces around it.',
+    'Append to Text File: file planner-inbox.txt in Shortcuts, Make New Line turned on.',
+    'Show Notification: Logged.',
+    'Add it to your Home Screen, Lock Screen or Control Center for one-tap logging.']],
+  ['Shortcut 2: Voice quick add', ['Dictate Text (language English).',
+    'Text: Q|id|Dictated Text (id is the same yyyyMMddHHmmssSSS date format).',
+    'Append to Text File planner-inbox.txt.',
+    'Say something like: Electricity 450 on the 5th monthly, Visa. Bills, events, income and plain expenses are told apart when you import.']],
+  ['Shortcut 3: Apple Pay log', ['This one was not tested on a real phone, so check what your iOS offers.',
+    'Shortcuts > Automation > New Automation > Transaction (under Wallet). Choose your cards and set Run Immediately.',
+    'Text: P|id|date|amount|merchant|card. Tap each spot and pick the matching variable the trigger offers (usually Amount, Merchant and Card or Pass).',
+    'Append to Text File planner-inbox.txt.']],
+  ['Importing', ['Open this app, tap Import inbox (Add tab or here), choose planner-inbox.txt in iCloud Drive > Shortcuts, review the list, then tap Import selected.',
+    'Lines already imported are skipped, so importing the same file twice is safe. A Shortcut that overwrites the file with empty text is optional, if you want to start clean.']]
+];
+function shortcutsCard() {
+  const c = h('div', { class:'card' }, secTitle('iPhone Shortcuts', 'inbox'), h('div', { class:'muted', style:'margin:-4px 0 12px', text:'Log from the Home Screen, by voice or with Apple Pay. Items wait in a file and are saved only after you review them.' }),
+    h('button', { style:'width:100%;margin-bottom:8px', onclick:inboxPick }, icon('inbox', 20), ' Import inbox'),
+    h('div', { class:'row', style:'margin-bottom:0' }, h('button', { class:'grow', text:'Copy my category list', onclick: () => copyList(catListText(data), 'Category list') }), h('button', { class:'grow', text:'Copy my account list', onclick: () => copyList(acctListText(data), 'Account list') })));
+  if (inboxUi.copy) c.append(h('div', { class:'field-l', style:'margin-top:12px', text:inboxUi.copy.label + ': tap, select all and copy' }),
+    h('textarea', { class:'copybox', readOnly:true, rows:Math.min(8, inboxUi.copy.text.split('\n').length + 1), value:inboxUi.copy.text, 'aria-label':inboxUi.copy.label, onfocus: e => e.target.select() }));
+  const g = h('details', { class:'guide', open:!!inboxUi.guide, ontoggle: e => { inboxUi.guide = e.target.open; } }, h('summary', { text:'Setup guide' }));
+  GUIDE.forEach(([title, steps]) => { g.append(h('h3', { text:title })); const ol = h('ol'); steps.forEach(x => ol.append(h('li', { text:x }))); g.append(ol); });
+  c.append(g); return c;
 }
 
 // ---------- MONTH tab ----------
@@ -752,7 +928,7 @@ function renderAccounts(s, p) {
     }
     strip.append(card);
   });
-  s.append(strip, h('div', { class:'muted', style:'margin-bottom:14px' }, h('div', { text:'Total in accounts ' + fmt(inAcc) + ' Â· Owed on cards ' + fmt(owed) }), h('b', { text:'Net ' + fmt(inAcc - owed) })));
+  s.append(strip, h('div', { class:'muted', style:'margin-bottom:14px' }, h('div', { text:'Total in accounts ' + fmt(inAcc) + ' · Owed on cards ' + fmt(owed) }), h('b', { text:'Net ' + fmt(inAcc - owed) })));
   if (ui.mode === 'transfer') s.append(transferForm());
   if (ui.acct && data.accounts.some(a => a.id === ui.acct)) s.append(accountPanel(acctOf(ui.acct), p));
 }
@@ -789,7 +965,7 @@ function accountPanel(a, p) {
     h('div', { class:'muted', text:'Spent on this account this period' }), h('div', { class:'big-n', style:'font-size:26px;font-weight:800;margin-bottom:10px', text:fmt(sum(per)) }));
   data.cats.map(c => ({ c, v:sum(per.filter(x => x.cat === c.id)) })).filter(x => x.v > 0).sort((a, b) => b.v - a.v)
     .forEach(x => card.append(h('div', { class:'act' }, tile(x.c, true), h('span', { style:'flex:1', text:x.c.name }), h('b', { text:fmt(x.v) }))));
-  const items = mine.map(x => ({ d:x.date, t:x.ts || 0, label:catOf(x.cat).name + (x.note ? ' Â· ' + x.note : ''), v:-x.amt }))
+  const items = mine.map(x => ({ d:x.date, t:x.ts || 0, label:catOf(x.cat).name + (x.note ? ' · ' + x.note : ''), v:-x.amt }))
     .concat(data.income.filter(x => x.acct === a.id).map(x => ({ d:x.date, t:x.ts || 0, label:'Income', v:x.amt })))
     .concat(data.transfers.filter(x => x.to === a.id).map(x => ({ d:x.date, t:x.ts || 0, label:'Transfer from ' + acctOf(x.from).name, v:x.amt })))
     .concat(data.transfers.filter(x => x.from === a.id).map(x => ({ d:x.date, t:x.ts || 0, label:'Transfer to ' + acctOf(x.to).name, v:-x.amt })))
@@ -964,6 +1140,7 @@ function renderSettings() {
   [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].forEach(([k, label]) => th.append(h('button', { class:'chip' + ((data.theme || 'auto') === k ? ' sel' : ''), style:'min-height:48px;padding:0 8px;justify-content:center;font-size:15px;font-weight:700', text:label, onclick: () => { data.theme = k; save(); applyAccent(); renderSettings(); } })));
   s.append(h('div', { class:'card' }, secTitle('Appearance', 'palette'), th));
   s.append(baronSettingsCard());
+  s.append(shortcutsCard());
 
   // categories (deleting one that has expenses is blocked)
   const cc = h('div', { class:'card' }, secTitle('Categories and budgets', 'tag'), h('div', { class:'muted', style:'margin:-4px 0 12px', text:'Name and optional monthly budget (EGP).' }));
@@ -1077,7 +1254,7 @@ function renderSettings() {
 const FREQS = { monthly:'Monthly', weekly:'Weekly', yearly:'Yearly', once:'One-off' };
 const longDay = s => parse(s).toLocaleDateString('en-GB', { weekday:'short', day:'numeric', month:'short' });
 function toastUndo(text, fn) {
-  const e = $('toast'); e.replaceChildren(text + ' Â· ', h('button', { class:'tundo', text:'Undo', onclick: () => { fn(); e.classList.remove('on', 'act'); } }));
+  const e = $('toast'); e.replaceChildren(text + ' · ', h('button', { class:'tundo', text:'Undo', onclick: () => { fn(); e.classList.remove('on', 'act'); } }));
   e.classList.remove('on'); void e.offsetWidth; e.classList.add('on', 'act'); clearTimeout(toastTimer); toastTimer = setTimeout(() => e.classList.remove('on', 'act'), 7000);
 }
 function runQuick(text) {
@@ -1089,17 +1266,20 @@ function formOf(type, o) {
   return type === 'bill' ? { id:o.id, type, name:o.name, amt:o.amt, varies:o.varies, freq:o.freq, date:o.due, time:'', note:'', kind:'info', acct:o.acct, cat:o.cat }
     : { id:o.id, type, name:o.title, amt:o.amt, varies:false, freq:'once', date:o.date, time:o.time, note:o.note, kind:o.kind, acct:o.acct, cat:o.cat || otherCatId(data) };
 }
+// the one place a bill or event is built from a form (the Plan form and the Shortcuts inbox both use it)
+const billFrom = (f, name, amt) => ({ id:f.id || uid(), name, amt, varies:f.varies, freq:f.freq, due:f.date, day:parse(f.date).getDate(), cat:f.cat, acct:f.acct });
+const eventFrom = (f, name, amt) => ({ id:f.id || uid(), title:name, date:f.date, time:f.time || '', note:(f.note || '').trim(), kind:f.kind, amt, acct:f.acct, cat:f.cat, done:false });
 function saveForm(f) {
   const amt = Math.max(0, numAny(f.amt)), name = String(f.name).trim();
   if (!name) return toast('Give it a name');
   if (!f.date) return toast('Pick a date');
   if (f.type === 'bill' && !f.varies && !(amt > 0)) return toast('Enter the bill amount, or tick "Amount varies"');
   if (f.type === 'bill') {
-    const old = data.bills.find(b => b.id === f.id), b = { id:f.id || uid(), name, amt, varies:f.varies, freq:f.freq, due:f.date, day:parse(f.date).getDate(), cat:f.cat, acct:f.acct };
+    const old = data.bills.find(b => b.id === f.id), b = billFrom(f, name, amt);
     if (old && old.lastAmt) b.lastAmt = old.lastAmt;
     if (old) data.bills[data.bills.indexOf(old)] = b; else data.bills.push(b);
   } else {
-    const old = data.events.find(e => e.id === f.id), e = { id:f.id || uid(), title:name, date:f.date, time:f.time || '', note:(f.note || '').trim(), kind:f.kind, amt, acct:f.acct, cat:f.cat, done:old ? old.done : false };
+    const old = data.events.find(e => e.id === f.id), e = eventFrom(f, name, amt); e.done = old ? old.done : false;
     if (old && old.doneDate) e.doneDate = old.doneDate;
     if (old) data.events[data.events.indexOf(old)] = e; else data.events.push(e);
   }
@@ -1177,7 +1357,7 @@ function instRow(it) { // an investment installment in the Due soon checklist
   const box = h('div', {}, h('div', { class:'prow' },
     h('button', { class:'tick' + (late ? ' late' : ''), 'aria-label':'Mark invested: ' + v.name, onclick: () => { planUi.pay = o.id; planUi.payAcct = v.acct; planUi.open = null; renderPlan(); } }, h('i')),
     h('button', { class:'pbody', onclick: () => { planUi.open = planUi.open === key ? null : key; planUi.pay = null; renderPlan(); } }, h('div', { class:'t', text:v.name }),
-      h('div', { class:'s' }, when, ' Â· ', h('span', { class:'chipt', text:'Invest' }), data.accounts.length > 1 ? ' ' + acctOf(v.acct).name : '')),
+      h('div', { class:'s' }, when, ' · ', h('span', { class:'chipt', text:'Invest' }), data.accounts.length > 1 ? ' ' + acctOf(v.acct).name : '')),
     h('div', { class:'pamt', text:fmt(o.amt) })));
   if (planUi.pay === o.id) {
     const inp = h('input', { inputMode:'decimal', 'aria-label':'Amount invested', value:o.amt }), sel = acctSelect(planUi.payAcct || v.acct, a => { planUi.payAcct = a; }, 'full');
@@ -1193,7 +1373,7 @@ function planRow(it, withTick) {
   const o = it.obj, key = (withTick ? 'd:' : 'l:') + o.id, t = today(), isBill = it.type === 'bill', late = it.date < t, n = daysBetween(it.date, t);
   const name = isBill ? o.name : o.title, amtTxt = isBill ? (o.varies ? 'varies' : fmt(o.amt)) : (o.amt > 0 ? (o.kind === 'income' ? '+' : '') + fmt(o.amt) : '');
   const when = late ? h('span', { class:'late-t', text:n + (n === 1 ? ' day late' : ' days late') }) : it.date === t ? 'Today' : it.date === addDays(t, 1) ? 'Tomorrow' : longDay(it.date);
-  const sub = h('div', { class:'s' }, when, ' Â· ' + (isBill ? FREQS[o.freq] + (data.accounts.length > 1 ? ' Â· ' + acctOf(o.acct).name : '') : (o.kind === 'cost' ? 'Cost' : o.kind === 'income' ? 'Income' : 'Event') + (o.time ? ' Â· ' + o.time : '')));
+  const sub = h('div', { class:'s' }, when, ' · ' + (isBill ? FREQS[o.freq] + (data.accounts.length > 1 ? ' · ' + acctOf(o.acct).name : '') : (o.kind === 'cost' ? 'Cost' : o.kind === 'income' ? 'Income' : 'Event') + (o.time ? ' · ' + o.time : '')));
   const row = h('div', { class:'prow' },
     withTick ? h('button', { class:'tick' + (late ? ' late' : ''), 'aria-label':'Mark done: ' + name, onclick: () => tickItem(it) }, h('i')) : (!isBill && o.done ? h('span', { class:'tick done' }, h('i', {}, icon('check', 16))) : h('span', { class:'tile sm', style:'margin:0 4px 0 6px;--h:' + (isBill ? hueOf(catOf(o.cat)) : 215) }, icon(isBill ? CAT_ICON[o.cat] || 'tag' : 'cal', 18))),
     h('button', { class:'pbody', onclick: () => { planUi.open = planUi.open === key ? null : key; planUi.pay = null; renderPlan(); } }, h('div', { class:'t', style:!isBill && o.done ? 'text-decoration:line-through;opacity:.6' : '', text:name }), sub),
@@ -1281,16 +1461,16 @@ const doneRow = (name, sub, amt) => h('div', { class:'prow' }, h('span', { class
 function calPanel(date, r) {
   const t = today(), card = h('div', { class:'card', id:'calPanel' });
   card.append(h('div', { class:'row sp', style:'margin:0 0 6px' }, h('div', { style:'min-width:0;flex:1' }, h('div', { style:'font-weight:800;font-size:16px', text:parse(date).toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long', year:'numeric' }) }),
-    h('div', { class:'muted', text:'Out ' + fmt(r.outTotal) + ' Â· In ' + fmt(r.inTotal) })),
+    h('div', { class:'muted', text:'Out ' + fmt(r.outTotal) + ' · In ' + fmt(r.inTotal) })),
     h('button', { class:'link', style:'flex:none', onclick: () => { planUi.form = newForm('bill'); planUi.form.date = date; renderPlan(); const f = $('planForm'); if (f) f.scrollIntoView({ block:'start' }); } }, icon('plus', 18), 'Add here')));
   let n = 0; const add = el => { n++; card.append(el); };
   r.bills.forEach(x => add(x.done ? doneRow(x.name || (x.bill && x.bill.name) || 'Bill', h('span', {}, 'Paid'), x.amt) : planRow({ type:'bill', obj:x.bill, date:x.date }, x.next)));
   r.events.concat(r.income).forEach(x => add(planRow({ type:'event', obj:x.ev, date:x.date }, !x.done)));
   r.installs.forEach(x => add(x.done ? doneRow(x.inv.name, h('span', {}, h('span', { class:'chipt', text:'Invest' }), ' Invested'), x.amt) : planRow({ type:'inst', obj:x.item, inv:x.inv, date:x.date }, true)));
   if (r.spent.length) {
-    card.append(h('div', { class:'grp', text:'Spent Â· ' + fmt(r.spentTotal) }));
+    card.append(h('div', { class:'grp', text:'Spent · ' + fmt(r.spentTotal) }));
     r.spent.forEach(x => { n++; card.append(h('div', { class:'act' }, tile(catOf(x.cat), true), h('div', { style:'flex:1;min-width:0' }, h('div', { style:'overflow:hidden;text-overflow:ellipsis;white-space:nowrap', text:x.note || catOf(x.cat).name }),
-      h('div', { class:'muted', text:catOf(x.cat).name + (data.accounts.length > 1 ? ' Â· ' + acctOf(x.acct).name : '') })), h('b', { text:fmt(x.amt) }))); });
+      h('div', { class:'muted', text:catOf(x.cat).name + (data.accounts.length > 1 ? ' · ' + acctOf(x.acct).name : '') })), h('b', { text:fmt(x.amt) }))); });
   }
   if (!n) card.append(h('div', { class:'muted', text:date < t ? 'Nothing recorded for this day.' : 'Nothing planned for this day.' }));
   return card;
@@ -1341,7 +1521,7 @@ function nextInst() { let best = null; data.investments.forEach(v => { const x =
 function investHero() {
   const g = grossOf(data), nx = nextInst(), t = today();
   return h('div', { class:'hero' }, h('div', { class:'lbl', text:'Invested so far' }), h('div', { class:'hero-big', text:fmt(g.inn - g.out) }),
-    h('div', { class:'dates', text:'Put in ' + fmt(g.inn) + (g.out > 0 ? ' Â· Withdrawn ' + fmt(g.out) : '') }),
+    h('div', { class:'dates', text:'Put in ' + fmt(g.inn) + (g.out > 0 ? ' · Withdrawn ' + fmt(g.out) : '') }),
     h('div', { class:'safe' }, h('div', { class:'lbl', text:'Next installment' }),
       nx ? h('div', {}, h('div', { class:'num', style:'font-size:20px', text:nx.inv.name + ' ' + fmt(nx.item.amt) }), h('div', { class:'sub', text:(nx.item.date < t ? 'Overdue since ' : 'On ') + longDay(nx.item.date) })) : h('div', { class:'sub', style:'font-size:14px', text:'No installments scheduled. Add a plan to an investment.' })));
 }
@@ -1396,8 +1576,8 @@ function holdingCard(v) {
   else {
     card.append(h('div', { class:'muted', style:'margin:4px 0 0' }, st.next ? 'Next: ' + fmt(st.next.amt) + ' on ' : 'All installments paid', st.next ? h('span', { class:st.next.date < t ? 'late-t' : '', text:longDay(st.next.date) }) : null));
     if (st.finite) card.append(h('div', { class:'bar-t' }, h('i', { class:'acc', 'data-w':Math.min(100, st.committed > 0 ? st.paidSum / st.committed * 100 : 0) + '%' })),
-      h('div', { class:'muted', style:'margin-top:4px', text:st.paidN + ' of ' + st.total + ' installments Â· paid ' + fmt(st.paidSum) + ' of ' + fmt(st.committed) + ' committed' }));
-    else card.append(h('div', { class:'muted', style:'margin-top:2px', text:st.paidN + ' paid Â· repeats monthly until you stop' }));
+      h('div', { class:'muted', style:'margin-top:4px', text:st.paidN + ' of ' + st.total + ' installments · paid ' + fmt(st.paidSum) + ' of ' + fmt(st.committed) + ' committed' }));
+    else card.append(h('div', { class:'muted', style:'margin-top:2px', text:st.paidN + ' paid · repeats monthly until you stop' }));
   }
   card.append(h('div', { class:'hact' },
     h('button', { text:'Add contribution', onclick: () => { invUi.contrib = { kind:'in', inv:v.id, acct:v.acct, amt:'', date:today(), units:'' }; invUi.form = null; renderInvest(); window.scrollTo(0, 0); } }),
@@ -1407,8 +1587,8 @@ function holdingCard(v) {
   card.append(h('div', { class:'sep' }), h('div', { class:'field-l', text:'Contributions' }));
   const hist = data.contribs.filter(c => c.inv === v.id).sort((a, b) => b.date.localeCompare(a.date) || (b.ts || 0) - (a.ts || 0));
   if (!hist.length) card.append(h('div', { class:'muted', text:'Nothing put in yet.' }));
-  hist.slice(0, 10).forEach(c => card.append(h('div', { class:'act' }, h('div', { style:'flex:1;min-width:0' }, h('div', { text:(c.kind === 'out' ? 'Withdrawal' : c.planItem ? 'Installment' : 'Contribution') + (c.units ? ' Â· ' + c.units + ' units' : '') }),
-    h('div', { class:'muted', text:fullDay(c.date) + (data.accounts.length > 1 ? ' Â· ' + acctOf(c.acct).name : '') })), h('b', { style:'color:' + (c.kind === 'out' ? 'var(--good)' : 'inherit'), text:(c.kind === 'out' ? '-' : '+') + fmt(c.amt) }))));
+  hist.slice(0, 10).forEach(c => card.append(h('div', { class:'act' }, h('div', { style:'flex:1;min-width:0' }, h('div', { text:(c.kind === 'out' ? 'Withdrawal' : c.planItem ? 'Installment' : 'Contribution') + (c.units ? ' · ' + c.units + ' units' : '') }),
+    h('div', { class:'muted', text:fullDay(c.date) + (data.accounts.length > 1 ? ' · ' + acctOf(c.acct).name : '') })), h('b', { style:'color:' + (c.kind === 'out' ? 'var(--good)' : 'inherit'), text:(c.kind === 'out' ? '-' : '+') + fmt(c.amt) }))));
   if (hist.length > 10) card.append(h('div', { class:'muted', text:(hist.length - 10) + ' older entries not shown' }));
   if (v.plan.length) {
     card.append(h('div', { class:'sep' }), h('div', { class:'field-l', text:'Schedule' }));
@@ -1619,7 +1799,7 @@ const tipAttribution = t => t.expert ? 'Idea from ' + t.expert + ', ' + t.source
 
 const BILLS_CAT = 'Bills & Utilities'; // Baron never teases about this category
 const TONE_MOOD = { tease:'smug', praise:'proud', tip:'happy', nudge:'happy', event:'happy', warn:'smug', insight:'happy' };
-const EVENT_CATS = [[/dinner|lunch|breakfast|restaurant|cafe|cafÃ©/i, 'Eating Out'], [/trip|travel|flight|hotel/i, 'Transport'], [/gift|wedding|shopping/i, 'Shopping'], [/doctor|dentist|pharmacy/i, 'Health'], [/cinema|concert|party|match/i, 'Fun']];
+const EVENT_CATS = [[/dinner|lunch|breakfast|restaurant|cafe|café/i, 'Eating Out'], [/trip|travel|flight|hotel/i, 'Transport'], [/gift|wedding|shopping/i, 'Shopping'], [/doctor|dentist|pharmacy/i, 'Health'], [/cinema|concert|party|match/i, 'Fun']];
 const EVENT_QUIPS = { 'Eating Out':['Do order the soup.', 'Perhaps the house wine.'], Transport:['Pack light and book early.', 'Mind the extras.'], Shopping:['A list is a gentleman\'s friend.', 'Choose with care.'],
   Health:['Health is worth it. Mind the extras.', 'Do ask for the price first.'], Fun:['Enjoy it, within reason.', 'Set a small limit first.'] };
 const OVER_TEASE = [n => n + ' has crossed its budget. I shall pretend not to notice. I have noticed.', n => n + ' has slipped past its budget. One does like a plan to survive.', n => n + ' is over budget. A gentleman would call that ambition.'];
@@ -1629,7 +1809,7 @@ const GAP_NUDGE = [n => 'Nothing logged for ' + n + ' days. Either you are fruga
 const STREAK_PRAISE = [n => n + ' days without a discretionary spend. Positively aristocratic restraint.', n => n + ' quiet days in a row. I may need a larger monocle to admire this.', n => n + ' days of restraint. I am, quite frankly, proud of you.'];
 
 const seedOf = s => { let x = 2166136261; for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619); return x >>> 0; };
-const clip = (s, n) => s.length > n ? s.slice(0, n - 1).trimEnd() + 'â€¦' : s;
+const clip = (s, n) => s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s;
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const whenWord = (date, t) => date === t ? 'today' : date === addDays(t, 1) ? 'tomorrow' : 'on ' + parse(date).toLocaleDateString('en-GB', { weekday:'long' });
 const incomeOf = d => d.streams.filter(s => s.type === 'monthly').reduce((a, s) => a + (+s.amount || 0), 0);
@@ -2018,7 +2198,7 @@ function tourGo(i) {
 function tourOffer() { if (BA.tour || BA.bubble || data.mascot.tourDone) return;
   bubbleShow({ kind:'offer', tour:true, text:'Good day. I am Baron Penny, your assistant. Shall I show you around?', mood:'happy', buttons:[{ label:'Skip', fn:tourEnd }, { label:'Take the tour', go:true, fn:tourStart }] }); }
 
-function formOpen() { return document.querySelector('#planForm, #invForm, #contribForm'); }
+function formOpen() { return document.querySelector('#planForm, #invForm, #contribForm, #inboxsheet'); }
 function baronAuto() { // overdraft warning first (any tab), else the weekly reading or the one daily bubble (Month, Plan, Invest)
   const t = today(), sec = document.querySelector('section.on'), ae = document.activeElement, typing = ae && sec && sec.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && !(ae.id === 'amount' && !ae.value);
   if (BA.autoDone || BA.tour || BA.bubble || data.mascot.quiet || !data.mascot.tourDone || document.hidden || formOpen() || typing) return;
@@ -2130,6 +2310,11 @@ $('saveBtn').onclick = addExpense;
 $('amount').addEventListener('keydown', e => { if (e.key === 'Enter') addExpense(); });
 $('dateLink').onclick = () => { const d = $('date'); d.hidden = false; d.value = chosenDate || today(); d.focus(); };
 $('date').onchange = e => { chosenDate = e.target.value || null; e.target.hidden = true; renderAdd(); };
+$('inboxfile').addEventListener('change', e => { // the file is only read and listed here; saving happens on 'Import selected'
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  const read = f.text ? f.text() : new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsText(f); });
+  read.then(inboxLoad).catch(() => toast('Could not read that file')); e.target.value = '';
+});
 showTab('add');
 if (handleLaunchParams(location.search)) showTab('plan'); // opened from a link or the iPhone Shortcut with ?quick=...
 document.addEventListener('DOMContentLoaded', baronBoot); // deferred scripts (Three.js) have run by now; if it failed to load Baron becomes a flat badge
@@ -2368,6 +2553,38 @@ if (location.hash === '#test') {
   const ks = [BT]; let okRot = true; const IR = bd(JSON.parse(JSON.stringify(IN))); IR.mascot = mascotDefaults(); const kinds = [];
   for (let i = 0; i < 8; i++) { const day = addDays('2026-06-10', i * 7), ins = pickInsight(IR, day); if (!ins || kinds.slice(-3).includes(ins.kind)) okRot = false; else { kinds.push(ins.kind); recordInsight(IR, ins, day); } }
   eq([okRot, kinds.length], [true, 8], 'an insight kind is not repeated within 4 weeks');
+  // ---- Shortcuts inbox ----
+  const IBT = '2026-06-10', ib = o => bd(Object.assign({ accounts:[{ id:'a1', name:'Bank', type:'debit', start:0, limit:0 }, { id:'a2', name:'Visa', type:'credit', start:0, limit:5000 }] }, o || {}));
+  const pl = (s, d) => parseInbox(s, d || ib(), IBT), g1 = (s, d) => pl(s, d).items[0];
+  eq(['EGP 1,250.50', '1250.5 EGP', '\u0661\u0662\u0665\u0660', '-5', 'abc', '0', '1,250', 'LE 20'].map(inboxAmount), [1250.5, 1250.5, 1250, 0, 0, 0, 1250, 20], 'inbox amounts: symbols, words, thousand separators, Arabic digits');
+  let ii = g1('E|1|2026-06-09|EGP 1,250.50|Eating Out|Bank|Lunch\r\n');
+  eq([ii.kind, ii.date, ii.amt, ii.cat, ii.acct, ii.note, ii.flags], ['expense', '2026-06-09', 1250.5, 'c2', 'a1', 'Lunch', []], 'E line is read in full, CRLF tolerated');
+  ii = g1('E|2|2026-06-09|1250.5 EGP|transport|visa gold|'); eq([ii.amt, ii.cat, ii.acct, ii.flags], [1250.5, 'c3', 'a2', []], 'category by prefix, account found inside a card name');
+  ii = g1('E|3|2026-06-08|\u0661\u0662\u0665\u0660|Fun|Vis'); eq([ii.amt, ii.cat, ii.acct], [1250, 'c7', 'a2'], 'Arabic digits and a partial account name');
+  ii = g1('E|4|2026-06-09|50|Zzz|Nowhere|x'); eq([ii.cat, ii.acct, ii.flags], ['c8', 'a1', [FLAG_CAT, FLAG_ACCT]], 'unknown category and account are flagged and defaulted');
+  ii = g1('E|4|2026-06-09|50|Zzz|Nowhere|x', ib({ expenses:[{ id:'x', amt:50, cat:'c1', acct:'a1', date:'2026-06-09', note:'' }] })); eq(ii.flags, [FLAG_CAT, FLAG_ACCT, FLAG_DUP], 'same amount, account and date is flagged, not skipped');
+  eq(['Carrefour Maadi', 'Careem', 'Netflix.com', 'Seif Pharmacy', 'Random Shop'].map(m => { const x = g1('P|1|2026-06-09|10|' + m + '|Visa'); return [x.cat, x.acct, x.note, x.flags.length]; }),
+    [['c1', 'a2', 'Carrefour Maadi', 0], ['c3', 'a2', 'Careem', 0], ['c7', 'a2', 'Netflix.com', 0], ['c6', 'a2', 'Seif Pharmacy', 0], ['c8', 'a2', 'Random Shop', 1]], 'P lines: category guessed from the merchant, card matched');
+  const qi1 = s => g1('Q|1|' + s), qa = qi1('Lunch 85 EGP'), qb = qi1('Electricity 450 on the 15th monthly, Bank'), qc = qi1('Freelance invoice 3000 on 20/6'), qd = qi1('Dinner with Sam on Friday 500'), qe = qi1('Call mom tomorrow');
+  eq([qa.kind, qa.amt, qa.date], ['expense', 85, IBT], 'Q: text with an amount and no date is an expense dated today');
+  eq([qb.kind, qb.date, qb.freq, qb.amt, qb.acct], ['bill', '2026-06-15', 'monthly', 450, 'a1'], 'Q: a recurring item is a bill');
+  eq([qc.kind, qc.ek, qc.amt, qc.date], ['income', 'income', 3000, '2026-06-20'], 'Q: freelance work is an income event');
+  eq([qd.kind, qd.ek, qd.date], ['event', 'cost', '2026-06-12'], 'Q: a future dated cost is an event');
+  eq([qe.kind, qe.ek], ['event', 'info'], 'Q: no amount is a plain event');
+  const mb = pl('# comment\n\n garbage\nE|16|2026-13-40|5|Fun|Bank\nE|17|2026-06-09|abc|Fun|Bank\nP|18|2026-06-09\nX|19|foo\nE|20|2026-06-09|0|Fun|Bank\nE|21|2026-06-09|10|Fun|Bank');
+  eq([mb.items.map(x => x.id), mb.bad.length, mb.bad[0]], [['21'], 6, 'garbage'], 'malformed lines are counted, comments and blanks ignored');
+  const r2 = pl('E|1|2026-06-09|5|Fun|Bank\nE|1|2026-06-09|6|Fun|Bank\nE|2|2026-06-09|7|Fun|Bank\nE|3|2026-06-09|8|Fun|Bank', ib({ importedIds:['2'] }));
+  eq([r2.items.map(x => x.id), r2.dup], [['1', '3'], 2], 'ids already imported, or repeated in the file, are skipped and counted');
+  const U = ib(), U0 = JSON.stringify(U), utext = 'E|1|2026-06-09|10|Fun|Bank|x\nQ|2|Electricity 450 on the 15th monthly\nQ|3|Dinner with Sam on Friday 500\nQ|4|Freelance invoice 3000 on 20/6';
+  const ua = applyInbox(U, pl(utext, U).items, 'imp1', IBT);
+  eq([U.expenses.length, U.bills.length, U.events.length, U.importedIds, U.lastInboxImport, U.bills[0].day, U.bills[0].due, U.events.map(e => e.kind).sort(), U.expenses[0].importId, U.bills[0].varies], [1, 1, 2, ['1', '2', '3', '4'], IBT, 15, '2026-06-15', ['cost', 'income'], 'imp1', false], 'import creates tagged expenses, bills (same builder as the Plan form) and events');
+  const again = pl(utext, U); eq([again.items.length, again.dup], [0, 4], 'a second import of the same file brings nothing new');
+  undoInbox(U, ua); eq(JSON.stringify(U), U0, 'undo removes exactly what the import added');
+  const T3 = ib(); T3.importedIds = Array.from({ length:3000 }, (_, i) => 'o' + i); applyInbox(T3, pl('E|new|2026-06-09|5|Fun|Bank', T3).items, 'imp2', IBT);
+  eq([T3.importedIds.length, T3.importedIds[0], T3.importedIds[2999]], [3000, 'o1', 'new'], 'only the newest 3000 imported ids are kept');
+  const mi = migrate({ cats:defaults().cats, expenses:[], income:[], streams:[], startDay:1 }), mj = migrate({ cats:defaults().cats, expenses:[], income:[], streams:[], startDay:1, importedIds:Array.from({ length:3500 }, (_, i) => 'k' + i), lastInboxImport:5 });
+  eq([mi.importedIds, mi.lastInboxImport, mj.importedIds.length, mj.importedIds[0], mj.lastInboxImport, defaults().importedIds, defaults().lastInboxImport], [[], '', 3000, 'k500', '', [], ''], 'old data gets importedIds and lastInboxImport');
+  eq([catListText(ib()), acctListText(ib())], ['Food & Groceries\nEating Out\nTransport\nBills & Utilities\nShopping\nHealth\nFun\nOther', 'Bank\nVisa'], 'copied lists are one name per line, exactly as in the app');
   console.log('self-check finished (no assertion errors above = pass)');
 }
 </script>
