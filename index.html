@@ -206,6 +206,9 @@ details.card ol { padding-left:20px; margin:8px 0; } details.card li { margin-bo
 .hnum { display:flex; flex-direction:column; align-items:flex-end; flex:none; } .hnum b { font-size:17px; font-weight:800; } .hhead .s { font-size:12px; color:var(--muted); }
 .hact { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; } .hact button { flex:1 1 auto; font-size:14px; padding:8px 12px; }
 .srow { display:flex; align-items:center; gap:8px; margin-bottom:8px; } .srow input { min-width:0; font-size:15px; padding:8px 10px; } .srow input[type=date] { flex:1.3; } .srow input:not([type=date]) { flex:1; }
+.phrow { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:8px; margin-top:8px; padding:10px; border-radius:14px; background:var(--surface-2); } .phrow .pht { grid-column:1 / -1; font-size:12px; font-weight:800; color:var(--muted); } .phrow input, .phrow select { min-width:0; font-size:15px; padding:8px 10px; } .phrow .rm { grid-column:1 / -1; min-height:44px; }
+.phl { display:grid; gap:4px; font-size:12px; font-weight:700; color:var(--muted); min-width:0; } .phl input, .phl select { width:100%; }
+.phprev { margin-top:12px; } .phprev .plist { max-height:176px; overflow-y:auto; margin-top:6px; } .phprev .plist .row { margin:0; padding:3px 0; } .srow.lumpr { margin-bottom:0; } .lumpn { font-size:12px; font-weight:700; color:var(--muted); margin:-4px 0 8px 4px; }
 .segc { display:grid; gap:8px; margin-bottom:12px; } .segc button { text-align:left; } .segc button.sel, .tchips button.sel { background:var(--accent-soft); box-shadow:0 0 0 2px var(--accent); color:var(--accent); font-weight:800; }
 .tchips { display:flex; flex-wrap:wrap; gap:8px; } .tchips button { font-size:14px; }
 .cfmini { display:block; width:100%; text-align:left; font-weight:400; padding:16px 18px; } .cfmini .sec { margin-bottom:8px; }
@@ -339,7 +342,11 @@ function migrate(d) {
     e.until = typeof e.until === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.until) ? e.until : ''; e.day = e.day >= 1 && e.day <= 31 ? Math.round(e.day) : parse(e.date).getDate();
     e.end = typeof e.end === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.end) && e.end >= e.date ? e.end : ''; });
   d.investments.forEach(v => { v.name = String(v.name || 'Investment'); v.type = String(v.type || 'Other'); v.note = v.note || ''; if (!Array.isArray(v.plan)) v.plan = [];
-    v.plan.forEach(x => { x.amt = +x.amt || 0; x.paid = !!x.paid; if (!x.id) x.id = uid(); });
+    v.plan.forEach(x => { x.amt = +x.amt || 0; x.paid = !!x.paid; if (!x.id) x.id = uid(); if (x.src !== 'phase' && x.src !== 'lump') delete x.src; });
+    const bf = v.before && typeof v.before === 'object' ? v.before : {}; v.before = { amt:+bf.amt > 0 ? +bf.amt : 0, asOf:typeof bf.asOf === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(bf.asOf) ? bf.asOf : '' };
+    v.instBefore = +v.instBefore >= 1 ? Math.floor(v.instBefore) : 0; v.phaseStart = typeof v.phaseStart === 'string' ? v.phaseStart : '';
+    v.phases = (Array.isArray(v.phases) ? v.phases : []).filter(p => p && +p.amt > 0 && +p.n >= 1).map(p => ({ amt:+p.amt, n:Math.floor(+p.n), every:[1, 3, 12].includes(+p.every) ? +p.every : 1 }));
+    v.lumps = (Array.isArray(v.lumps) ? v.lumps : []).filter(l => l && +l.amt > 0 && typeof l.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(l.date)).map(l => ({ date:l.date, amt:+l.amt }));
     if (v.rule && typeof v.rule === 'object') { const r = v.rule; r.amt = +r.amt || 0; r.count = r.count == null ? null : +r.count || null; if (typeof r.start !== 'string') r.start = iso(new Date()); if (!r.day) r.day = parse(r.start).getDate(); if (typeof r.n !== 'number') r.n = v.plan.length; } else v.rule = null; });
   d.contribs.forEach(c => { c.kind = c.kind === 'out' ? 'out' : 'in'; c.units = c.units > 0 ? +c.units : null; c.planItem = c.planItem || null; c.note = c.note || ''; });
   d.investments.forEach(v => ensureHorizon(v, iso(new Date())));
@@ -487,8 +494,25 @@ function dueSoon(d, todayStr) { // unpaid bills, undone events and investment in
 
 // ---------- investments: pure logic (tracking only: money put in and taken out, never prices) ----------
 const INV_TYPES = ['Fund', 'Stock', 'Gold', 'Certificate', 'Real estate', 'Other'];
-const investedOf = (d, id) => d.contribs.filter(c => c.inv === id).reduce((t, c) => t + (c.kind === 'out' ? -c.amt : c.amt), 0);
-const grossOf = d => ({ inn:sum(d.contribs.filter(c => c.kind === 'in')), out:sum(d.contribs.filter(c => c.kind === 'out')) });
+// "before" = money put in before MIZaneya: counts in totals and progress only. It is never a contribution, so it never touches cash flow, balances or forecasts.
+const beforeOf = (d, id) => { const v = (d.investments || []).find(x => x.id === id); return v && v.before && v.before.amt > 0 ? v.before.amt : 0; };
+const beforeTotal = d => (d.investments || []).reduce((t, v) => t + (v.before && v.before.amt > 0 ? v.before.amt : 0), 0);
+const investedOf = (d, id) => beforeOf(d, id) + d.contribs.filter(c => c.inv === id).reduce((t, c) => t + (c.kind === 'out' ? -c.amt : c.amt), 0);
+const grossOf = d => ({ inn:sum(d.contribs.filter(c => c.kind === 'in')), out:sum(d.contribs.filter(c => c.kind === 'out')), before:beforeTotal(d) });
+// Build schedule: phases [{amt, n, every(months)}] run one after another from `start` (day of month clamps), lumps [{date, amt}] are extra rows on their own dates
+function buildPhasePlan(start, phases, lumps) {
+  if (!start || !/^\d{4}-\d{2}-\d{2}$/.test(start) || iso(parse(start)) !== start) return { error:'Pick the first installment date.' };
+  const ph = phases || [], lp = (lumps || []).filter(l => l.date || String(l.amt).trim() !== '');
+  if (!ph.length) return { error:'Add at least one phase.' };
+  let total = 0; for (const p of ph) { const n = +p.n; if (!(numAny(p.amt) > 0)) return { error:'Every phase needs an amount above 0.' }; if (!(Number.isInteger(n) && n >= 1 && n <= 600)) return { error:'Months per phase must be a whole number from 1 to 600.' }; total += n; }
+  if (total + lp.length > 1000) return { error:'That is more than 1000 installments. Shorten the schedule.' };
+  for (const l of lp) { if (!l.date || !/^\d{4}-\d{2}-\d{2}$/.test(l.date) || iso(parse(l.date)) !== l.date) return { error:'Every lump sum needs a valid date.' }; if (!(numAny(l.amt) > 0)) return { error:'Every lump sum needs an amount above 0.' }; }
+  const day = parse(start).getDate(), items = []; let off = 0;
+  ph.forEach(p => { const every = [1, 3, 12].includes(+p.every) ? +p.every : 1; for (let i = 0; i < +p.n; i++) { items.push({ id:uid(), date:addMonthsClamped(start, off, day), amt:numAny(p.amt), paid:false, src:'phase' }); off += every; } });
+  lp.forEach(l => items.push({ id:uid(), date:l.date, amt:numAny(l.amt), paid:false, src:'lump' }));
+  items.sort((a, b) => a.date.localeCompare(b.date) || (a.src === 'phase' ? -1 : 1));
+  return { items, count:items.length, first:items[0].date, last:items[items.length - 1].date, total:sum(items) };
+}
 function ensureHorizon(inv, todayStr) { // "until I stop" plans keep >= 12 future unpaid installments; counted plans are generated in full
   const r = inv.rule; if (!r) return;
   const fut = () => inv.plan.filter(x => !x.paid && x.date >= todayStr).length;
@@ -1622,13 +1646,14 @@ const CF = { bills:['Bills', 'hsl(215 72% 58%)'], invest:['Investments', 'hsl(26
 function planStats(v) {
   const paid = v.plan.filter(x => x.paid), open = v.plan.filter(x => !x.paid);
   const paidSum = sum(paid.map(x => ({ amt:(data.contribs.find(c => c.id === x.contribId) || x).amt }))), openSum = sum(open);
-  return { paidN:paid.length, openN:open.length, paidSum, openSum, total:v.plan.length, committed:paidSum + openSum, finite:v.rule ? v.rule.count != null : v.plan.length > 0, next:open[0] || null };
+  const bf = v.before && v.before.amt > 0 ? v.before.amt : 0, ib = v.instBefore || 0;
+  return { paidN:paid.length, openN:open.length, paidSum, openSum, total:v.plan.length, committed:paidSum + openSum, before:bf, instBefore:ib, doneN:ib + paid.length, allN:ib + v.plan.length, doneAmt:bf + paidSum, allAmt:bf + paidSum + openSum, finite:v.rule ? v.rule.count != null : v.plan.length > 0, next:open[0] || null };
 }
 function nextInst() { let best = null; data.investments.forEach(v => { const x = v.plan.filter(i => !i.paid)[0]; if (x && (!best || x.date < best.item.date)) best = { inv:v, item:x }; }); return best; }
 function investHero() {
   const g = grossOf(data), nx = nextInst(), t = today();
-  return h('div', { class:'hero' }, h('div', { class:'lbl', text:'Invested so far' }), h('div', { class:'hero-big', text:fmt(g.inn - g.out) }),
-    h('div', { class:'dates', text:'Put in ' + fmt(g.inn) + (g.out > 0 ? ' · Withdrawn ' + fmt(g.out) : '') }),
+  return h('div', { class:'hero' }, h('div', { class:'lbl', text:'Invested so far' }), h('div', { class:'hero-big', text:fmt(g.before + g.inn - g.out) }),
+    h('div', { class:'dates', text:(g.before > 0 ? 'Before MIZaneya ' + fmt(g.before) + ' · ' : '') + 'Put in ' + fmt(g.inn) + (g.out > 0 ? ' · Withdrawn ' + fmt(g.out) : '') }),
     h('div', { class:'safe' }, h('div', { class:'lbl', text:'Next installment' }),
       nx ? h('div', {}, h('div', { class:'num', style:'font-size:20px', text:nx.inv.name + ' ' + fmt(nx.item.amt) }), h('div', { class:'sub', text:(nx.item.date < t ? 'Overdue since ' : 'On ') + longDay(nx.item.date) })) : h('div', { class:'sub', style:'font-size:14px', text:'No installments scheduled. Add a plan to an investment.' })));
 }
@@ -1682,9 +1707,9 @@ function holdingCard(v) {
   if (!v.plan.length) card.append(h('div', { class:'muted', style:'margin:4px 0 0', text:'No plan. One-off contributions only.' }));
   else {
     card.append(h('div', { class:'muted', style:'margin:4px 0 0' }, st.next ? 'Next: ' + fmt(st.next.amt) + ' on ' : 'All installments paid', st.next ? h('span', { class:st.next.date < t ? 'late-t' : '', text:longDay(st.next.date) }) : null));
-    if (st.finite) card.append(h('div', { class:'bar-t' }, h('i', { class:'acc', 'data-w':Math.min(100, st.committed > 0 ? st.paidSum / st.committed * 100 : 0) + '%' })),
-      h('div', { class:'muted', style:'margin-top:4px', text:st.paidN + ' of ' + st.total + ' installments · paid ' + fmt(st.paidSum) + ' of ' + fmt(st.committed) + ' committed' }));
-    else card.append(h('div', { class:'muted', style:'margin-top:2px', text:st.paidN + ' paid · repeats monthly until you stop' }));
+    if (st.finite) card.append(h('div', { class:'bar-t' }, h('i', { class:'acc', 'data-w':Math.min(100, st.allAmt > 0 ? st.doneAmt / st.allAmt * 100 : 0) + '%' })),
+      h('div', { class:'muted', style:'margin-top:4px', text:st.doneN + ' of ' + st.allN + ' installments · invested ' + fmt(st.doneAmt) + ' of ' + fmt(st.allAmt) + (st.before > 0 ? ' (incl. before MIZaneya)' : ' committed') }));
+    else card.append(h('div', { class:'muted', style:'margin-top:2px', text:st.doneN + ' paid · repeats monthly until you stop' + (st.before > 0 ? ' · invested ' + fmt(st.doneAmt) : '') }));
   }
   card.append(h('div', { class:'hact' },
     h('button', { text:'Add contribution', onclick: () => { invUi.contrib = { kind:'in', inv:v.id, acct:v.acct, amt:'', date:today(), units:'' }; invUi.form = null; renderInvest(); window.scrollTo(0, 0); } }),
@@ -1693,16 +1718,17 @@ function holdingCard(v) {
   if (!open) return card;
   card.append(h('div', { class:'sep' }), h('div', { class:'field-l', text:'Contributions' }));
   const hist = data.contribs.filter(c => c.inv === v.id).sort((a, b) => b.date.localeCompare(a.date) || (b.ts || 0) - (a.ts || 0));
-  if (!hist.length) card.append(h('div', { class:'muted', text:'Nothing put in yet.' }));
+  if (!hist.length && !st.before) card.append(h('div', { class:'muted', text:'Nothing put in yet.' }));
   hist.slice(0, 10).forEach(c => card.append(h('div', { class:'act' }, h('div', { style:'flex:1;min-width:0' }, h('div', { text:(c.kind === 'out' ? 'Withdrawal' : c.planItem ? 'Installment' : 'Contribution') + (c.units ? ' · ' + c.units + ' units' : '') }),
     h('div', { class:'muted', text:fullDay(c.date) + (data.accounts.length > 1 ? ' · ' + acctOf(c.acct).name : '') })), h('b', { style:'color:' + (c.kind === 'out' ? 'var(--good)' : 'inherit'), text:(c.kind === 'out' ? '-' : '+') + fmt(c.amt) }))));
   if (hist.length > 10) card.append(h('div', { class:'muted', text:(hist.length - 10) + ' older entries not shown' }));
+  if (st.before > 0) card.append(h('div', { class:'act' }, h('div', { style:'flex:1;min-width:0' }, h('div', { text:'Before MIZaneya' }), h('div', { class:'muted', text:'as of ' + (v.before.asOf ? fullDay(v.before.asOf) : 'start') })), h('b', { text:fmt(st.before) })));
   if (v.plan.length) {
     card.append(h('div', { class:'sep' }), h('div', { class:'field-l', text:'Schedule' }));
     v.plan.filter(x => x.paid).slice(-3).forEach(x => card.append(h('div', { class:'srow' }, h('span', { class:'tick done', style:'width:36px' }, h('i', { style:'width:24px;height:24px' }, icon('check', 14))),
       h('div', { class:'grow muted', text:'Paid ' + fullDay(x.paidDate || x.date) }), h('b', { text:fmt((data.contribs.find(c => c.id === x.contribId) || x).amt) }))));
     const op = v.plan.filter(x => !x.paid);
-    op.slice(0, 12).forEach(x => card.append(h('div', { class:'srow' },
+    op.slice(0, 12).forEach(x => card.append(h('div', x.src === 'lump' ? { class:'lumpn', text:'Lump sum' } : { hidden:true }), h('div', { class:'srow' },
       h('input', { type:'date', value:x.date, 'aria-label':'Installment date', onchange: e => { if (!e.target.value) { e.target.value = x.date; return; } x.date = e.target.value; v.plan.sort((a, b) => a.date.localeCompare(b.date)); save(); renderInvest(); } }),
       h('input', { inputMode:'decimal', value:x.amt, 'aria-label':'Installment amount', onchange: e => { const a = numAny(e.target.value); if (!(a > 0)) { toast('Enter an amount above 0'); e.target.value = x.amt; return; } x.amt = a; save(); renderInvest(); } }),
       h('button', { class:'icon-btn danger', 'aria-label':'Skip this installment', title:'Skip', onclick: () => skipInst(v, x) }, icon('x', 18)))));
@@ -1716,35 +1742,54 @@ function holdingCard(v) {
   card.append(del);
   return card;
 }
-const newInvForm = () => ({ id:null, name:'', type:'Fund', acct:data.defaultAcct, note:'', mode:'none', amt:'', start:today(), forever:true, count:12, rows:[{ date:'', amt:'' }], paste:'', parsed:null });
+const newInvForm = () => ({ id:null, name:'', type:'Fund', acct:data.defaultAcct, note:'', mode:'none', amt:'', start:today(), forever:true, count:12, rows:[{ date:'', amt:'' }], paste:'', parsed:null,
+  before:'', asOf:'', instPaid:'', paidRows:0, phases:[{ amt:'', n:'12', every:'1' }], lumps:[], paidPhase:0, paidLumps:[] });
 function formForInvest(v) {
-  const open = v.plan.filter(x => !x.paid), r = v.rule, f = Object.assign(newInvForm(), { id:v.id, name:v.name, type:v.type, acct:v.acct, note:v.note, mode:r ? 'monthly' : open.length ? 'custom' : 'none' });
-  if (r) Object.assign(f, { amt:r.amt, start:open.length ? open[0].date : addMonthsClamped(r.start, r.n, r.day), forever:r.count == null, count:r.count == null ? 12 : Math.max(1, open.length) });
+  const open = v.plan.filter(x => !x.paid), paid = v.plan.filter(x => x.paid), r = v.rule, hasPh = !r && v.phases && v.phases.length;
+  const f = Object.assign(newInvForm(), { id:v.id, name:v.name, type:v.type, acct:v.acct, note:v.note, mode:r ? 'monthly' : hasPh ? 'phases' : open.length ? 'custom' : 'none',
+    before:v.before && v.before.amt > 0 ? String(v.before.amt) : '', asOf:v.before ? v.before.asOf : '', instPaid:v.instBefore ? String(v.instBefore) : '', paidRows:paid.length });
+  if (r) Object.assign(f, { amt:r.amt, start:open.length ? open[0].date : addMonthsClamped(r.start, r.n, r.day), forever:r.count == null, count:r.count == null ? 12 : Math.max(1, (v.instBefore || 0) + paid.length + open.length) });
+  else if (hasPh) Object.assign(f, { start:v.phaseStart || (v.plan[0] ? v.plan[0].date : today()), phases:v.phases.map(p => ({ amt:String(p.amt), n:String(p.n), every:String(p.every) })), lumps:v.lumps.map(l => ({ date:l.date, amt:String(l.amt) })),
+    paidPhase:paid.filter(x => x.src === 'phase').length, paidLumps:paid.filter(x => x.src === 'lump').map(x => x.date) });
   else if (open.length) f.rows = open.map(x => ({ date:x.date, amt:x.amt }));
   return f;
 }
 function planFromForm(f) {
+  const ip = String(f.instPaid || '').trim() === '' ? 0 : Number(String(f.instPaid).replace(',', '.'));
+  if ((f.mode === 'monthly' || f.mode === 'phases') && !(Number.isInteger(ip) && ip >= 0)) return { error:'Installments already paid must be a whole number, 0 or more.' };
   if (f.mode === 'monthly') {
     const amt = numAny(f.amt); if (!(amt > 0)) return { error:'Enter the installment amount above 0.' };
     if (!f.start) return { error:'Pick the first installment date.' };
-    let count = null; if (!f.forever) { count = Math.floor(numAny(f.count)); if (!(count >= 1 && count <= 600)) return { error:'Enter how many installments (1 to 600).' }; }
-    return { rule:{ amt, day:parse(f.start).getDate(), start:f.start, count, n:0 }, items:[] };
+    let count = null; if (!f.forever) {
+      const total = Math.floor(numAny(f.count)); if (!(total >= 1 && total <= 600)) return { error:'Enter how many installments (1 to 600).' };
+      count = total - ip - (f.paidRows || 0); if (!(count >= 1)) return { error:'All ' + total + ' installments are already paid. Raise the total or lower the paid number.' };
+    }
+    return { rule:{ amt, day:parse(f.start).getDate(), start:f.start, count, n:0 }, items:[], instBefore:ip, phases:[], lumps:[], phaseStart:'' };
+  }
+  if (f.mode === 'phases') {
+    const b = buildPhasePlan(f.start, f.phases, f.lumps); if (b.error) return b;
+    let sk = f.paidPhase || 0; const lp = (f.paidLumps || []).slice(); // regenerating: paid rows stay untouched, so their share of the schedule is skipped
+    const items = b.items.filter(x => { if (x.src === 'phase') { if (sk > 0) { sk--; return false; } return true; } const i = lp.indexOf(x.date); if (i >= 0) { lp.splice(i, 1); return false; } return true; });
+    return { rule:null, items, instBefore:ip, phases:f.phases.map(p => ({ amt:numAny(p.amt), n:+p.n, every:+p.every || 1 })), lumps:f.lumps.filter(l => l.date).map(l => ({ date:l.date, amt:numAny(l.amt) })), phaseStart:f.start };
   }
   if (f.mode === 'custom') {
     const rows = f.rows.filter(r => r.date || String(r.amt).trim() !== '');
     if (!rows.length) return { error:'Add at least one installment row, or choose No plan.' };
     for (const r of rows) if (!r.date || !(numAny(r.amt) > 0)) return { error:'Every row needs a date and an amount above 0.' };
-    return { rule:null, items:rows.map(r => ({ id:uid(), date:r.date, amt:numAny(r.amt), paid:false })) };
+    return { rule:null, items:rows.map(r => ({ id:uid(), date:r.date, amt:numAny(r.amt), paid:false })), phases:[], lumps:[], phaseStart:'' };
   }
-  return { rule:null, items:[] };
+  return { rule:null, items:[], phases:[], lumps:[], phaseStart:'' };
 }
 function saveInvest(f, err) {
   const name = f.name.trim(), type = f.type.trim() || 'Other';
   if (!name) return err.textContent = 'Give the investment a name.';
+  const bs = String(f.before || '').trim(), bamt = bs === '' ? 0 : Number(bs.replace(/,/g, ''));
+  if (!(isFinite(bamt) && bamt >= 0)) return err.textContent = 'Already invested must be 0 or more.';
   const pl = planFromForm(f); if (pl.error) return err.textContent = pl.error;
   let v = f.id && data.investments.find(x => x.id === f.id);
   if (!v) { v = { id:uid(), plan:[], rule:null }; data.investments.push(v); }
-  Object.assign(v, { name, type, acct:f.acct, note:f.note.trim() });
+  Object.assign(v, { name, type, acct:f.acct, note:f.note.trim(), before:{ amt:bamt, asOf:bamt > 0 ? f.asOf || '' : '' }, phases:pl.phases, lumps:pl.lumps, phaseStart:pl.phaseStart });
+  if (pl.instBefore != null) v.instBefore = pl.instBefore;
   v.plan = v.plan.filter(x => x.paid).concat(pl.items); v.rule = pl.rule; ensureHorizon(v, today()); v.plan.sort((a, b) => a.date.localeCompare(b.date));
   save(); invUi.form = null; invUi.open = v.id; toast('Saved', true); renderInvest(); window.scrollTo(0, 0);
 }
@@ -1756,16 +1801,47 @@ function investForm(f) {
     h('input', { style:'margin-top:8px', value:f.type, placeholder:'Or type your own', 'aria-label':'Type, free text', oninput:set('type') }),
     h('div', { class:'pf-l', text:'Default account' }), acctSelect(f.acct, v => { f.acct = v; }),
     h('div', { class:'pf-l', text:'Note (optional)' }), h('input', { value:f.note, 'aria-label':'Note', oninput:set('note') }),
+    h('div', { class:'pf-l', text:'Already invested before MIZaneya (optional)' }), h('input', { inputMode:'decimal', value:f.before, placeholder:'0', 'aria-label':'Already invested before MIZaneya, EGP', oninput:set('before') }),
+    h('div', { class:'pf-l', text:'As of (optional)' }), h('input', { type:'date', value:f.asOf, 'aria-label':'Already invested, as of date', onchange:set('asOf') }),
+    h('div', { class:'muted', style:'margin-top:6px', text:'Counts in your total and progress only. It is not a contribution, so it never changes cash flow or account balances.' }),
     h('div', { class:'pf-l', text:'Installment plan (optional)' }));
   const mode = (v, l) => h('button', { class:f.mode === v ? 'sel' : '', 'aria-pressed':String(f.mode === v), text:l, onclick: () => { f.mode = v; renderInvest(); } });
-  card.append(h('div', { class:'segc' }, mode('none', 'No plan'), mode('monthly', 'Same amount every month'), mode('custom', 'Custom schedule')));
+  card.append(h('div', { class:'segc' }, mode('none', 'No plan'), mode('monthly', 'Same amount every month'), mode('phases', 'Build schedule (phases and lump sums)'), mode('custom', 'Custom or pasted schedule')));
+  const paidField = () => card.append(h('div', { class:'pf-l', text:'Installments already paid (optional)' }), h('input', { type:'number', min:0, inputMode:'numeric', value:f.instPaid, placeholder:'0', 'aria-label':'Installments already paid', oninput:set('instPaid') }),
+    h('div', { class:'muted', style:'margin-top:6px', text:'Entering 8 paid installments of 5,000? Put 40,000 in Already invested above. The two fields are separate.' }));
+  if (f.mode === 'phases') {
+    card.append(h('div', { class:'pf-l', text:'First installment date' }), h('input', { type:'date', value:f.start, 'aria-label':'First installment date', onchange: e => { f.start = e.target.value; upd(); } }),
+      h('div', { class:'muted', style:'margin-top:6px', text:'Each phase starts right after the one before. Short months use their last day.' }));
+    f.phases.forEach((p, i) => card.append(h('div', { class:'phrow' }, h('div', { class:'pht', text:'Phase ' + (i + 1) }),
+      h('label', { class:'phl' }, h('span', { text:'Amount (EGP)' }), h('input', { inputMode:'decimal', value:p.amt, placeholder:'e.g. 5000', 'aria-label':'Phase ' + (i + 1) + ' amount', oninput: e => { p.amt = e.target.value; upd(); } })),
+      h('label', { class:'phl' }, h('span', { text:'How many installments' }), h('input', { type:'number', min:1, max:600, inputMode:'numeric', value:p.n, placeholder:'e.g. 12', 'aria-label':'Phase ' + (i + 1) + ' number of installments', oninput: e => { p.n = e.target.value; upd(); } })),
+      h('label', { class:'phl', style:'grid-column:1 / -1' }, h('span', { text:'How often' }), h('select', { 'aria-label':'Phase ' + (i + 1) + ' frequency', onchange: e => { p.every = e.target.value; upd(); } }, ...[['1', 'Every month'], ['3', 'Every 3 months'], ['12', 'Every year']].map(o => h('option', { value:o[0], text:o[1], selected:String(p.every) === o[0] })))),
+      f.phases.length > 1 ? h('button', { class:'rm danger', text:'Remove phase ' + (i + 1), onclick: () => { f.phases.splice(i, 1); renderInvest(); } }) : null)));
+    card.append(h('button', { class:'link', onclick: () => { f.phases.push({ amt:'', n:'12', every:'1' }); renderInvest(); } }, icon('plus', 18), 'Add phase'),
+      h('div', { class:'pf-l', text:'Lump sums (optional)' }), h('div', { class:'muted', style:'margin:0 0 8px', text:'Extra payments on their own dates, added on top of the schedule.' }));
+    f.lumps.forEach((l, i) => card.append(h('div', { class:'srow' }, h('input', { type:'date', value:l.date, 'aria-label':'Lump sum date', onchange: e => { l.date = e.target.value; upd(); } }),
+      h('input', { inputMode:'decimal', value:l.amt, placeholder:'Amount', 'aria-label':'Lump sum amount', oninput: e => { l.amt = e.target.value; upd(); } }),
+      h('button', { class:'icon-btn danger', 'aria-label':'Remove lump sum', onclick: () => { f.lumps.splice(i, 1); renderInvest(); } }, icon('x', 18)))));
+    card.append(h('button', { class:'link', onclick: () => { f.lumps.push({ date:'', amt:'' }); renderInvest(); } }, icon('plus', 18), 'Add lump sum'));
+    paidField();
+    const prev = h('div', { class:'hint phprev', 'aria-live':'polite' });
+    function upd() {
+      const b = buildPhasePlan(f.start, f.phases, f.lumps); prev.replaceChildren();
+      if (b.error) { prev.append(h('div', { class:'neg', style:'font-weight:700', text:b.error })); return; }
+      prev.append(h('div', { style:'font-weight:800', text:b.count + ' installments, first ' + fullDay(b.first) + ', last ' + fullDay(b.last) + ', total ' + fmt(b.total) }));
+      const list = h('div', { class:'plist' }); b.items.slice(0, 200).forEach(x => list.append(h('div', { class:'row sp' }, h('span', { text:fullDay(x.date) + (x.src === 'lump' ? ' · Lump sum' : '') }), h('b', { text:fmt(x.amt) }))));
+      if (b.items.length > 200) list.append(h('div', { class:'muted', text:(b.items.length - 200) + ' more not listed' })); prev.append(list);
+    }
+    upd(); card.append(prev, h('div', { class:'muted', style:'margin-top:6px', text:f.id ? 'Saving rebuilds only the installments not paid yet. Paid ones are never changed.' : 'Phases are saved with the plan, so you can edit them later.' }));
+  }
   if (f.mode === 'monthly') {
     card.append(h('div', { class:'pf-l', text:'Amount per installment (EGP)' }), h('input', { inputMode:'decimal', value:f.amt, placeholder:'Amount', 'aria-label':'Amount per installment', oninput:set('amt') }),
       h('div', { class:'pf-l', text:'First installment date' }), h('input', { type:'date', value:f.start, 'aria-label':'First installment date', onchange:set('start') }),
       h('div', { class:'muted', style:'margin-top:6px', text:'Repeats on the same day each month. Short months use their last day.' }),
       h('label', { class:'chk' }, h('input', { type:'radio', name:'endm', checked:f.forever, onchange: () => { f.forever = true; renderInvest(); } }), h('span', { text:'Until I stop' })),
-      h('label', { class:'chk' }, h('input', { type:'radio', name:'endm', checked:!f.forever, onchange: () => { f.forever = false; renderInvest(); } }), h('span', { text:'A set number of installments' })),
-      ...(f.forever ? [] : [h('input', { type:'number', min:1, max:600, inputMode:'numeric', value:f.count, 'aria-label':'Number of installments', oninput:set('count') })]));
+      h('label', { class:'chk' }, h('input', { type:'radio', name:'endm', checked:!f.forever, onchange: () => { f.forever = false; renderInvest(); } }), h('span', { text:'A set number of installments (total, paid ones included)' })),
+      ...(f.forever ? [] : [h('input', { type:'number', min:1, max:600, inputMode:'numeric', value:f.count, 'aria-label':'Total number of installments', oninput:set('count') })]));
+    paidField();
   }
   if (f.mode === 'custom') {
     f.rows.forEach((r, i) => card.append(h('div', { class:'srow' },
@@ -2750,6 +2826,38 @@ if (location.hash === '#test') {
   eq(cl('C|1|2026-06-12||Camp|||2026-06-16\nC|2|2026-06-12||Camp|||2026-06-14').items.length, 2, 'same title and start with different ends are two events');
   const CX = ib(), CX0 = JSON.stringify(CX), cxu = applyInbox(CX, cl('C|1|2026-06-12||Camp|||2026-06-16').items, 'impd', IBT);
   eq([CX.events[0].end, CX.events[0].date, parseInbox('C|9|2026-06-12||Camp|||2026-06-16', CX, IBT).items.length], ['2026-06-16', '2026-06-12', 0], 'imported end is saved and re-import is skipped'); undoInbox(CX, cxu); eq(JSON.stringify(CX), CX0, 'undo removes it');
+  }
+  { // ---- starting amount, installments already paid, phases and lump sums ----
+  const mkV = (before, extra) => Object.assign({ id:'v', name:'F', type:'Fund', acct:'a1', note:'', plan:[{ id:'p1', date:'2026-04-01', amt:5000, paid:false }, { id:'p2', date:'2026-05-01', amt:5000, paid:false }], rule:null, before:{ amt:before, asOf:'' }, instBefore:0, phases:[], lumps:[], phaseStart:'' }, extra || {});
+  const VD = { investments:[mkV(40000)], contribs:[{ id:'c1', inv:'v', amt:1000, kind:'in', date:'2026-03-01' }, { id:'c2', inv:'v', amt:500, kind:'out', date:'2026-03-02' }] };
+  eq([investedOf(VD, 'v'), grossOf(VD), beforeTotal(VD)], [40500, { inn:1000, out:500, before:40000 }, 40000], 'before counts in the holding total and the hero numbers');
+  eq([validateContrib(VD, { inv:'v', amt:40500, date:'2026-03-05', kind:'out' }), validateContrib(VD, { inv:'v', amt:40501, date:'2026-03-05', kind:'out' }) !== null], [null, true], 'a withdrawal may use the starting amount but not more');
+  const dc = data.contribs; data.contribs = [{ id:'cc', amt:5000 }]; const stp = planStats(mkV(40000, { instBefore:8, plan:[{ id:'p1', date:'2026-04-01', amt:5000, paid:true, contribId:'cc' }, { id:'p2', date:'2026-05-01', amt:5000, paid:false }, { id:'p3', date:'2026-06-01', amt:5000, paid:false }], rule:{ amt:5000, count:3, day:1, start:'2026-04-01', n:3 } })); data.contribs = dc;
+  eq([stp.doneN, stp.allN, stp.doneAmt, stp.allAmt], [9, 11, 45000, 55000], 'progress: before + paid of before + all rows, installments numbered after those already paid');
+  const wb = JSON.stringify(committedByMonth(od({ investments:[mkV(40000)] }, 1000), '2026-03-01', 3)), wo = JSON.stringify(committedByMonth(od({ investments:[mkV(0)] }, 1000), '2026-03-01', 3));
+  eq(wb, wo, 'before never appears in the monthly commitments');
+  eq(committedByMonth(od({ investments:[mkV(40000)] }, 1000), '2026-03-01', 3).map(r => r.invest), [0, 5000, 5000], 'only the real installments are committed');
+  eq(JSON.stringify(projectBalances(od({ investments:[mkV(40000)] }, 1000), '2026-03-01', 90)), JSON.stringify(projectBalances(od({ investments:[mkV(0)] }, 1000), '2026-03-01', 90)), 'forecast and balances ignore the starting amount');
+  const ff = { mode:'monthly', amt:'5000', start:'2026-03-31', forever:false, count:12, instPaid:'8', paidRows:0 }, pm = planFromForm(ff);
+  eq([pm.rule.count, pm.instBefore, pm.rule.day, planFromForm(Object.assign({}, ff, { count:8 })).error !== undefined, planFromForm(Object.assign({}, ff, { instPaid:'-1' })).error !== undefined, planFromForm(Object.assign({}, ff, { instPaid:'1.5' })).error !== undefined], [4, 8, 31, true, true, true], 'installments already paid shorten the generated schedule');
+  const pf = planFromForm({ mode:'monthly', amt:'1000', start:'2026-02-01', forever:true, count:12, instPaid:'', paidRows:0 }), pc = planFromForm({ mode:'custom', rows:[{ date:'2026-05-01', amt:'100' }, { date:'2026-06-01', amt:'200' }] });
+  eq([pf.rule, pf.items.length, pc.rule, pc.items.map(x => x.amt), pc.items[0].src], [{ amt:1000, day:1, start:'2026-02-01', count:null, n:0 }, 0, null, [100, 200], undefined], 'the old plan modes are unchanged');
+  const PH = buildPhasePlan('2026-03-31', [{ amt:'5000', n:'12', every:'1' }, { amt:'7500', n:'12', every:'1' }], []);
+  eq([PH.count, PH.total, PH.first, PH.last, PH.items.slice(0, 4).map(x => x.date), PH.items[11].date, PH.items[12].date, PH.items[11].amt, PH.items[12].amt, PH.items.every(x => x.paid === false && x.src === 'phase' && x.id)],
+    [24, 150000, '2026-03-31', '2028-02-29', ['2026-03-31', '2026-04-30', '2026-05-31', '2026-06-30'], '2027-02-28', '2027-03-31', 5000, 7500, true], '5,000 x 12 then 7,500 x 12 from 31 March: month-end clamping, exact dates and total');
+  eq([buildPhasePlan('2026-01-15', [{ amt:100, n:3, every:3 }], []).items.map(x => x.date), buildPhasePlan('2028-02-29', [{ amt:100, n:3, every:12 }], []).items.map(x => x.date), buildPhasePlan('2026-01-15', [{ amt:1, n:2, every:3 }, { amt:2, n:1, every:1 }], []).items.map(x => x.date)],
+    [['2026-01-15', '2026-04-15', '2026-07-15'], ['2028-02-29', '2029-02-28', '2030-02-28'], ['2026-01-15', '2026-04-15', '2026-07-15']], 'quarterly and yearly phases, and a phase starts right after the previous one');
+  const LP = buildPhasePlan('2026-01-31', [{ amt:100, n:3, every:1 }], [{ date:'2026-02-15', amt:'2000' }, { date:'2026-01-31', amt:'50' }]);
+  eq([LP.items.map(x => x.date + ':' + x.amt + ':' + x.src), LP.total, LP.count], [['2026-01-31:100:phase', '2026-01-31:50:lump', '2026-02-15:2000:lump', '2026-02-28:100:phase', '2026-03-31:100:phase'], 2350, 5], 'lump sums are merged and sorted');
+  const bad = (p, l, s) => buildPhasePlan(s || '2026-01-01', p, l).error;
+  eq([bad([{ amt:0, n:3, every:1 }], []), bad([{ amt:5, n:0, every:1 }], []), bad([{ amt:5, n:601, every:1 }], []), bad([{ amt:5, n:1.5, every:1 }], []), bad([{ amt:5, n:3, every:1 }], [{ date:'2026-13-01', amt:5 }]), bad([{ amt:5, n:3, every:1 }], [{ date:'2026-02-01', amt:0 }]), bad([{ amt:5, n:600, every:1 }, { amt:5, n:600, every:1 }], []), bad([], []), bad([{ amt:5, n:3, every:1 }], [], '2026-02-30'), bad([{ amt:5, n:3, every:1 }], [])].map(x => typeof x === 'string'),
+    [true, true, true, true, true, true, true, true, true, false], 'phase validation messages');
+  const gf = { mode:'phases', start:'2026-03-31', phases:[{ amt:'5000', n:'12', every:'1' }, { amt:'7500', n:'12', every:'1' }], lumps:[{ date:'2026-06-15', amt:'1000' }], instPaid:'', paidPhase:2, paidLumps:[] }, gp = planFromForm(gf);
+  eq([gp.items.length, gp.items[0].date, gp.rule, gp.phases.length, gp.lumps, gp.phaseStart], [23, '2026-05-31', null, 2, [{ date:'2026-06-15', amt:1000 }], '2026-03-31'], 'regenerating skips the phase rows already paid and keeps the schedule shape');
+  eq(planFromForm(Object.assign({}, gf, { paidLumps:['2026-06-15'] })).items.filter(x => x.src === 'lump').length, 0, 'a paid lump sum is not generated again');
+  const mg = migrate({ cats:defaults().cats, expenses:[], income:[], streams:[], startDay:1, events:[], contribs:[], investments:[{ id:'o', name:'Old', type:'Fund', plan:[{ id:'x', date:'2026-04-01', amt:5, paid:false, src:'weird' }] }, { id:'n', name:'N', type:'Gold', plan:[], before:{ amt:'x', asOf:'bad' }, instBefore:-3, phases:[{ amt:0, n:2 }, { amt:5, n:2, every:7 }], lumps:[{ date:'nope', amt:5 }] }] });
+  eq([mg.investments[0].before, mg.investments[0].instBefore, mg.investments[0].phases, mg.investments[0].plan[0].src, mg.investments[1].before, mg.investments[1].phases, mg.investments[1].lumps, JSON.stringify(migrate(JSON.parse(JSON.stringify(mg))).investments) === JSON.stringify(mg.investments)],
+    [{ amt:0, asOf:'' }, 0, [], undefined, { amt:0, asOf:'' }, [{ amt:5, n:2, every:1 }], [], true], 'old holdings migrate to a zero start, bad values are cleaned and migration is idempotent');
   }
   console.log('self-check finished (no assertion errors above = pass)');
 }
