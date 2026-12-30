@@ -356,7 +356,9 @@ function migrate(d) {
   d.owed = d.owed.filter(o => o && typeof o === 'object' && +o.amt > 0); const isD = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
   d.owed.forEach(o => { o.id = o.id || uid(); o.who = String(o.who || 'Someone').trim() || 'Someone'; o.amt = +o.amt; o.date = isD(o.date) ? o.date : ''; o.note = o.note || ''; o.paid = !!o.paid; o.paidDate = o.paid && isD(o.paidDate) ? o.paidDate : ''; o.incomeId = o.paid && typeof o.incomeId === 'string' ? o.incomeId : ''; });
   const hl = d.holidays && typeof d.holidays === 'object' ? d.holidays : {}; d.holidays = { on:hl.on !== false, islamicShift:[-1, 0, 1].includes(+hl.islamicShift) ? +hl.islamicShift : 0, seasonal:!!hl.seasonal };
-  d.buffer = +d.buffer > 0 ? +d.buffer : 0; d.streams.forEach(s => { s.payDay = s.payDay >= 1 && s.payDay <= 28 ? Math.round(s.payDay) : null; });
+  d.buffer = +d.buffer > 0 ? +d.buffer : 0; d.streams.forEach(s => { s.payDay = s.payDay >= 1 && s.payDay <= 28 ? Math.round(s.payDay) : null;
+    s.raises = (Array.isArray(s.raises) ? s.raises : []).filter(r => r && isD(r.from) && +r.val > 0 && (r.mode === 'pct' || r.mode === 'amt')).map(r => ({ id:r.id || uid(), from:r.from, mode:r.mode, val:+r.val, yearly:r.mode === 'pct' && !!r.yearly, until:isD(r.until) ? r.until : '', agreed:!!r.agreed, note:r.note || '', celebrated:!!r.celebrated, celebratedYear:+r.celebratedYear > 0 ? Math.floor(+r.celebratedYear) : null }));
+    s.bonuses = (Array.isArray(s.bonuses) ? s.bonuses : []).filter(b => b && isD(b.date) && +b.amt > 0).map(b => ({ id:b.id || uid(), date:b.date, amt:+b.amt, yearly:!!b.yearly, acct:d.accounts.some(a => a.id === b.acct) ? b.acct : '', note:b.note || '', doneDates:(Array.isArray(b.doneDates) ? b.doneDates : []).filter(isD) })); });
   d.importedIds = (Array.isArray(d.importedIds) ? d.importedIds.filter(x => typeof x === 'string') : []).slice(-3000); d.lastInboxImport = typeof d.lastInboxImport === 'string' ? d.lastInboxImport : '';
   migrateMascot(d);
   return d;
@@ -596,6 +598,67 @@ function undoOwed(d, u) {
 const openOwed = d => (d.owed || []).filter(o => !o.paid).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
 const owedLate = (o, t) => o.date && o.date < t ? daysBetween(o.date, t) : 0;
 
+// ---------- raises, promotions and bonuses: pure logic. Only AGREED raises count anywhere; bonuses are never planned for and count only once received ----------
+function raiseDates(r, upTo) { // every effective date of one raise up to (and including) upTo
+  const out = []; if (!r.from || r.from > upTo) return out;
+  if (r.mode === 'pct' && r.yearly) { const day = parse(r.from).getDate(); for (let k = 0; k < 200; k++) { const d = addMonthsClamped(r.from, 12 * k, day); if (d > upTo || (r.until && d > r.until)) break; out.push(d); } }
+  else out.push(r.from);
+  return out;
+}
+function amountOn(s, date, o) { // the stream's monthly amount on a date. Planned (not agreed) raises are ignored unless o.all, so forecasts stay cautious
+  let amt = +s.amount || 0; const ev = [];
+  (s.raises || []).forEach(r => { if ((o && o.all) || r.agreed) raiseDates(r, date).forEach(d => ev.push({ d, r })); });
+  ev.sort((a, b) => a.d.localeCompare(b.d));
+  ev.forEach(x => { amt = x.r.mode === 'amt' ? +x.r.val : amt * (1 + x.r.val / 100); amt = Math.round(amt * 100) / 100; });
+  return amt;
+}
+function nextRaise(s, t) { // the next raise after t, agreed or planned: {date, r, planned}
+  let best = null;
+  (s.raises || []).forEach(r => {
+    let d = null; if (r.mode === 'pct' && r.yearly) { const day = parse(r.from).getDate(); for (let k = 0; k < 200; k++) { const x = addMonthsClamped(r.from, 12 * k, day); if (r.until && x > r.until) break; if (x > t) { d = x; break; } } } else if (r.from > t) d = r.from;
+    if (d && (!best || d < best.date)) best = { date:d, r, planned:!r.agreed };
+  });
+  return best;
+}
+const raiseText = r => (r.mode === 'amt' ? fmt(r.val) : '+' + r.val + '%');
+function dueCelebrations(d, t) { // agreed raises whose effective date has arrived and were not celebrated yet. stale = older than a month: marked silently
+  const out = [];
+  d.streams.forEach(s => (s.raises || []).forEach(r => {
+    if (!r.agreed) return; const ds = raiseDates(r, t); if (!ds.length) return; const last = ds[ds.length - 1], yr = +last.slice(0, 4);
+    if (r.mode === 'pct' && r.yearly ? r.celebratedYear >= yr : r.celebrated) return;
+    out.push({ sid:s.id, rid:r.id, date:last, year:yr, stale:daysBetween(last, t) > 30, name:s.name, amt:amountOn(s, last) });
+  }));
+  return out;
+}
+function markCelebrated(d, c) { const s = d.streams.find(x => x.id === c.sid), r = s && (s.raises || []).find(x => x.id === c.rid); if (r) { r.celebrated = true; r.celebratedYear = c.year; } }
+const raiseLine = c => clip(c.name, 20) + ' just went up to ' + fmt(c.amt) + '. Well deserved. Decide now what the extra will do, before it disappears.';
+const bonusLine = amt => fmt(amt) + ' received. Congratulations. Shall some of it go to savings or an investment?';
+const confettiOk = o => !o.quiet && !o.reduced && !o.test; // quiet mode, reduced motion and #test never see confetti
+function bonusNext(b, t) { // the next occurrence still to receive: one-off if not yet received; yearly skips ones received or missed by more than 60 days
+  if (!b.yearly) return b.doneDates.includes(b.date) ? null : b.date;
+  const day = parse(b.date).getDate();
+  for (let k = 0; k < 200; k++) { const d = addMonthsClamped(b.date, 12 * k, day); if (b.doneDates.includes(d) || d < addDays(t, -60)) continue; return d; }
+  return null;
+}
+function bonusOccIn(b, a, z) { // undone occurrences inside [a, z] (calendar)
+  const out = []; if (!b.yearly) return !b.doneDates.includes(b.date) && b.date >= a && b.date <= z ? [b.date] : [];
+  const day = parse(b.date).getDate(); for (let k = 0; k < 200; k++) { const d = addMonthsClamped(b.date, 12 * k, day); if (d > z) break; if (d >= a && !b.doneDates.includes(d)) out.push(d); }
+  return out;
+}
+function dueBonuses(d, t) { // within 14 days from today, overdue included
+  const lim = addDays(t, 14), out = [];
+  (d.streams || []).forEach(s => (s.bonuses || []).forEach(b => { const date = bonusNext(b, t); if (date && date <= lim) out.push({ s, b, date }); }));
+  return out.sort((x, y) => x.date.localeCompare(y.date));
+}
+function receiveBonus(d, s, b, occ, dateStr) {
+  const x = { id:uid(), stream:s.id, amt:b.amt, acct:b.acct || s.acct, date:dateStr, bonusId:b.id, bonusDate:occ, ts:Date.now() }; d.income.push(x); b.doneDates.push(occ);
+  return { sid:s.id, bid:b.id, occ, incId:x.id };
+}
+function undoBonus(d, u) {
+  d.income = d.income.filter(x => x.id !== u.incId); const s = d.streams.find(x => x.id === u.sid), b = s && s.bonuses.find(x => x.id === u.bid);
+  if (b) { const i = b.doneDates.lastIndexOf(u.occ); if (i >= 0) b.doneDates.splice(i, 1); }
+}
+
 // ---------- Egyptian holidays and occasions: built in, no network, deterministic ----------
 const HOL_FIXED = [[1, 1, 'New Year', 'national', null], [1, 7, 'Coptic Christmas', 'religious', null], [1, 25, 'January 25 Revolution', 'national', null], [3, 21, "Mother's Day", 'national', 'gifts'], [4, 25, 'Sinai Liberation Day', 'national', null],
   [5, 1, 'Labour Day', 'national', null], [6, 30, 'June 30 Revolution', 'national', null], [7, 23, 'July 23 Revolution', 'national', null], [10, 6, 'Armed Forces Day', 'national', null], [12, 25, 'Christmas', 'religious', null]];
@@ -828,7 +891,7 @@ function balanceOf(a, d) {
   return (a.type === 'credit' ? a.start - net : a.start + net) + adj;
 }
 const adjustmentFor = (a, d, real) => real - balanceOf(a, d); // delta to store so the account then shows `real`
-const expectedIncome = () => data.streams.filter(s => s.type === 'monthly').reduce((t, s) => t + s.amount, 0);
+const expectedIncome = () => data.streams.filter(s => s.type === 'monthly').reduce((t, s) => t + amountOn(s, today()), 0); // agreed raises only; bonuses never
 
 // ---------- icons (static SVG strings only, never user text) ----------
 const ICONS = {
@@ -1235,10 +1298,10 @@ function renderMonth() {
   const got = inPeriod(data.income, p);
   if (!data.streams.length) ic.append(h('div', { class:'muted', text:'Add your income streams in Settings.' }));
   data.streams.forEach(st => {
-    const recv = sum(got.filter(x => x.stream === st.id)), share = st.type === 'monthly' && inc > 0 ? st.amount / inc * 100 : 0;
+    const recv = sum(got.filter(x => x.stream === st.id)), cur = amountOn(st, today()), share = st.type === 'monthly' && inc > 0 ? cur / inc * 100 : 0;
     ic.append(h('div', { class:'irow' },
       h('div', { class:'bline' }, h('span', { text:st.name }), h('span', { class:'chipt' + (st.type === 'monthly' ? '' : ' irr'), text:st.type === 'monthly' ? 'Monthly' : 'Irregular' })),
-      h('div', { class:'row sp', style:'margin:2px 0 0' }, h('span', { class:'muted', text: st.type === 'monthly' ? Math.round(share) + '% of expected (' + fmt(st.amount) + ')' : 'Counts only when received' }),
+      h('div', { class:'row sp', style:'margin:2px 0 0;flex-wrap:wrap;gap:2px 10px' }, h('span', { class:'muted', text: st.type === 'monthly' ? Math.round(share) + '% of expected (' + fmt(cur) + ')' : 'Counts only when received' }),
         h('span', {}, h('span', { class:'muted', text:'Received ' }), h('b', { text:fmt(recv) }))),
       st.type === 'monthly' ? h('div', { class:'bar-t' }, h('i', { class:'acc', 'data-w':share + '%' })) : null));
   });
@@ -1276,6 +1339,52 @@ function importData(text) { // returns error string or null; replaces data on su
 // ---------- SETTINGS tab ----------
 const ACCENTS = ['#0f9d8a', '#3b82f6', '#8b5cf6', '#f97316', '#f43f5e'];
 let msg = '', accMsg = '', pendingImport = null, logging = null;
+// ---------- Settings: raises and bonuses per income stream ----------
+const sx = { open:{}, form:null };
+const dmy = s => parse(s).toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' });
+function raiseHint(st) { const n = nextRaise(st, today()); return n ? h('div', { class:'muted', style:'margin:-2px 0 6px', text:'Next raise' + (n.planned ? ' (planned, not counted yet)' : '') + ': ' + raiseText(n.r) + ' on ' + dmy(n.date) }) : null; }
+function sxForm(st, kind) {
+  const f = sx.form, set = k => e => { f[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; }, isR = kind === 'raise', t = today();
+  const done = () => { sx.form = null; save(); renderSettings(); };
+  const chk = (k, label, show) => h('label', { class:'chk', style:'margin:8px 0' + (show === false ? ';display:none' : '') }, h('input', { type:'checkbox', checked:!!f[k], onchange:set(k) }), h('span', { text:label }));
+  const box = h('div', { class:'card flat', style:'margin:6px 0' }, h('div', { class:'pf-l', text:isR ? 'Effective date' : 'Date' }), h('input', { type:'date', value:f.date, 'aria-label':'Date', onchange:set('date') }));
+  if (isR) {
+    const yc = chk('yearly', 'Repeats every year', f.mode === 'pct'), un = h('div', {}, h('div', { class:'pf-l', text:'Stop after (optional)' }), h('input', { type:'date', value:f.until, 'aria-label':'Stop after', onchange:set('until') }));
+    const sync = () => { yc.style.display = f.mode === 'pct' ? '' : 'none'; un.style.display = f.mode === 'pct' && f.yearly ? '' : 'none'; };
+    box.append(h('div', { class:'pf-l', text:'Type' }), h('select', { 'aria-label':'Type', onchange: e => { f.mode = e.target.value; if (f.mode !== 'pct') f.yearly = false; yc.querySelector('input').checked = f.yearly; sync(); } }, h('option', { value:'pct', text:'Percent rise', selected:f.mode === 'pct' }), h('option', { value:'amt', text:'New monthly amount', selected:f.mode === 'amt' })),
+      h('div', { class:'pf-l', text:'Value' }), h('input', { inputMode:'decimal', value:f.val, placeholder:'10 or 18000', 'aria-label':'Value', oninput:set('val') }), yc, un, chk('agreed', 'Agreed (counts in forecasts)'));
+    if (!f.id) box.querySelector('input[type=date]').addEventListener('change', e => { f.agreed = e.target.value <= addDays(t, 60); [...box.querySelectorAll('input[type=checkbox]')].pop().checked = f.agreed; }); // a far-away raise starts as Planned
+    yc.querySelector('input').addEventListener('change', sync); sync();
+  } else box.append(h('div', { class:'pf-l', text:'Amount (EGP)' }), h('input', { inputMode:'decimal', value:f.amt, placeholder:'Amount', 'aria-label':'Amount', oninput:set('amt') }), chk('yearly', 'Repeats every year'),
+    h('div', { class:'pf-l', text:'Lands in account' }), acctSelect(f.acct || st.acct, v => { f.acct = v; }));
+  box.append(h('div', { class:'pf-l', text:'Note (optional)' }), h('input', { value:f.note, 'aria-label':'Note', oninput:set('note') }));
+  const list = isR ? st.raises : st.bonuses;
+  box.append(h('div', { class:'row', style:'margin-top:12px' }, h('button', { class:'main grow', style:'min-height:48px', text:'Save', onclick: () => {
+    const v = numAny(isR ? f.val : f.amt); if (!f.date) return toast('Pick a date'); if (!(v > 0)) return toast('Enter a value above 0');
+    if (isR) { if (f.mode === 'pct' && v > 500) return toast('That percent looks too big');
+      const o = { id:f.id || uid(), from:f.date, mode:f.mode, val:v, yearly:f.mode === 'pct' && !!f.yearly, until:f.mode === 'pct' && f.yearly ? f.until || '' : '', agreed:!!f.agreed, note:f.note.trim(), celebrated:false, celebratedYear:null };
+      const i = list.findIndex(x => x.id === o.id); if (i >= 0) { const old = list[i]; if (old.from === o.from && old.agreed === o.agreed) { o.celebrated = old.celebrated; o.celebratedYear = old.celebratedYear; } list[i] = o; } else list.push(o);
+    } else { const o = { id:f.id || uid(), date:f.date, amt:v, yearly:!!f.yearly, acct:f.acct || '', note:f.note.trim(), doneDates:[] }, i = list.findIndex(x => x.id === o.id);
+      if (i >= 0) { o.doneDates = list[i].doneDates; list[i] = o; } else list.push(o); }
+    toast('Saved', true); done(); } }),
+    h('button', { text:'Cancel', onclick: () => { sx.form = null; renderSettings(); } }),
+    f.id ? h('button', { class:'danger', text:'Delete', onclick: () => { const i = list.findIndex(x => x.id === f.id), old = list[i]; list.splice(i, 1); done(); toastUndo('Deleted', () => { list.splice(Math.min(i, list.length), 0, old); save(); renderSettings(); }); } }) : null));
+  return box;
+}
+function streamExtras(st) {
+  const mk = (k, title, count) => { const d = h('details', { class:'sxd', open:!!sx.open[st.id + k] }, h('summary', { class:'muted', style:'min-height:44px;display:flex;align-items:center', text:title + (count ? ' (' + count + ')' : '') })); d.addEventListener('toggle', () => { sx.open[st.id + k] = d.open; }); return d; };
+  const wrap = h('div', {}), editing = k => sx.form && sx.form.sid === st.id && sx.form.kind === k;
+  const rd = mk('r', 'Raises and promotions', st.raises.length);
+  st.raises.slice().sort((a, b) => a.from.localeCompare(b.from)).forEach(r => rd.append(h('button', { class:'prow', style:'width:100%;text-align:left;background:none;border:0;min-height:48px', 'aria-label':'Edit raise on ' + dmy(r.from), onclick: () => { sx.form = { sid:st.id, kind:'raise', id:r.id, date:r.from, mode:r.mode, val:String(r.val), yearly:r.yearly, until:r.until, agreed:r.agreed, note:r.note }; sx.open[st.id + 'r'] = true; renderSettings(); } },
+    h('div', { class:'pbody', style:'cursor:pointer' }, h('div', { class:'t', text:raiseText(r) + (r.yearly ? ' every year' : '') }), h('div', { class:'s', text:dmy(r.from) + (r.note ? ' · ' + r.note : '') })), h('span', { class:'chipt' + (r.agreed ? '' : ' irr'), text:r.agreed ? 'Agreed' : 'Planned' }))));
+  if (editing('raise')) rd.append(sxForm(st, 'raise')); else rd.append(h('button', { class:'link', onclick: () => { const t = today(); sx.form = { sid:st.id, kind:'raise', id:null, date:t, mode:'pct', val:'', yearly:false, until:'', agreed:true, note:'' }; sx.open[st.id + 'r'] = true; renderSettings(); } }, icon('plus', 18), 'Add a raise'));
+  const bd = mk('b', 'Bonuses', st.bonuses.length);
+  st.bonuses.slice().sort((a, b) => a.date.localeCompare(b.date)).forEach(b => { const nx = bonusNext(b, today());
+    bd.append(h('button', { class:'prow', style:'width:100%;text-align:left;background:none;border:0;min-height:48px', 'aria-label':'Edit bonus on ' + dmy(b.date), onclick: () => { sx.form = { sid:st.id, kind:'bonus', id:b.id, date:b.date, amt:String(b.amt), yearly:b.yearly, acct:b.acct, note:b.note }; sx.open[st.id + 'b'] = true; renderSettings(); } },
+      h('div', { class:'pbody', style:'cursor:pointer' }, h('div', { class:'t', text:fmt(b.amt) + (b.yearly ? ' every year' : '') }), h('div', { class:'s', text:(nx ? 'Next ' + dmy(nx) : dmy(b.date)) + (b.note ? ' · ' + b.note : '') })), h('span', { class:'chipt' + (nx ? '' : ' irr'), text:nx ? 'Expected' : 'Received' }))); });
+  if (editing('bonus')) bd.append(sxForm(st, 'bonus')); else bd.append(h('button', { class:'link', onclick: () => { sx.form = { sid:st.id, kind:'bonus', id:null, date:addDays(today(), 7), amt:'', yearly:false, acct:'', note:'' }; sx.open[st.id + 'b'] = true; renderSettings(); } }, icon('plus', 18), 'Add a bonus'));
+  wrap.append(rd, bd); return wrap;
+}
 function renderSettings() {
   const s = $('settings'); s.replaceChildren(h('div', { class:'page-head' }, h('h1', { text:'Settings' })));
   const num = v => { const n = parseFloat(String(v).replace(',', '.')); return n >= 0 ? n : 0; };
@@ -1357,8 +1466,10 @@ function renderSettings() {
     if (st.type === 'irregular') r.append(h('button', { text:'Log received', onclick: () => { logging = st.id; renderSettings(); } }));
     r.append(h('span', { class:'grow' }), h('button', { class:'icon-btn danger', title:'Delete', 'aria-label':'Delete stream', onclick: () => { data.streams = data.streams.filter(k => k.id !== st.id); save(); renderSettings(); } }, icon('trash', 18)));
     ic.append(r);
+    if (st.type === 'monthly' && amountOn(st, today()) !== st.amount) ic.append(h('div', { class:'muted', style:'margin:-2px 0 6px', text:'Now ' + fmt(amountOn(st, today())) + ' a month with your agreed raises' }));
+    ic.append(...[raiseHint(st), streamExtras(st)].filter(Boolean));
     if (logging === st.id) {
-      const inp = h('input', { inputMode:'decimal', placeholder:'Amount received', class:'grow' }), into = acctSelect(st.acct, () => {}, 'grow');
+      const inp = h('input', { inputMode:'decimal', placeholder:'Amount received', class:'grow', value:amountOn(st, today()) || '' }), into = acctSelect(st.acct, () => {}, 'grow');
       ic.append(h('div', { class:'row' }, inp), h('div', { class:'row' }, h('span', { class:'muted', text:'Into' }), into, h('button', { text:'Save', onclick: () => {
         const a = parseFloat(inp.value.replace(',', '.')); if (!(a > 0)) return toast('Enter an amount above 0');
         data.income.push({ id:uid(), stream:st.id, amt:a, acct:into.value, date:today(), ts:Date.now() }); save(); logging = null; toast('Saved', true); renderSettings(); } }),
@@ -1510,6 +1621,43 @@ function owedRow(o, t) {
     h('div', { class:'row', style:'margin-top:8px' }, h('button', { class:'grow', text:'Edit', onclick: () => { planUi.owedForm = { id:o.id, who:o.who, amt:String(o.amt), date:o.date, note:o.note, acct:o.acct }; planUi.owedOpen = null; renderPlan(); const c = $('owedForm'); if (c) c.scrollIntoView({ block:'start' }); } }),
       h('button', { class:'grow danger', text:'Delete', onclick: () => { const i = data.owed.indexOf(o); data.owed.splice(i, 1); planUi.owedOpen = null; save(); rerenderPlanOrMonth(); toastUndo('Deleted ' + o.who, () => { data.owed.splice(Math.min(i, data.owed.length), 0, o); save(); rerenderPlanOrMonth(); }); } }))));
 }
+// ---------- bonuses: Plan rows (due soon and calendar), receiving, Baron's celebration ----------
+function receiveBonusUi(x, dateStr) {
+  const u = receiveBonus(data, x.s, x.b, x.date, dateStr); planUi.bonusOpen = null; save(); rerenderPlanOrMonth();
+  toastUndo('Received ' + fmt(x.b.amt) + ' bonus', () => { undoBonus(data, u); save(); rerenderPlanOrMonth(); });
+  celebrate(bonusLine(x.b.amt));
+}
+function bonusRow(x, t) {
+  const key = x.b.id + x.date, late = x.date < t ? daysBetween(x.date, t) : 0, open = planUi.bonusOpen === key;
+  const sub = h('div', { class:'s' }, (x.date < t ? 'Expected ' : '') + (x.date === t ? 'Today' : longDay(x.date)), late ? ' · ' : null, late ? h('span', { class:'amber-t', text:lateWord(late) }) : null, x.b.yearly ? ' · every year' : '', x.b.note ? ' · ' + x.b.note : '');
+  const row = h('div', { class:'prow' }, h('button', { class:'tick' + (late ? ' late' : ''), 'aria-label':'Bonus received: ' + x.s.name, onclick: () => receiveBonusUi(x, today()) }, h('i')),
+    h('button', { class:'pbody', 'aria-expanded':String(open), onclick: () => { planUi.bonusOpen = open ? null : key; planUi.bonusDate = today(); renderPlan(); } }, h('div', { class:'t' }, 'Bonus ', h('span', { class:'chipt', text:x.s.name })), sub), h('div', { class:'pamt inc', text:fmt(x.b.amt) }));
+  if (!open) return row;
+  const di = h('input', { type:'date', value:planUi.bonusDate || t, 'aria-label':'Received on', onchange: e => { planUi.bonusDate = e.target.value; } });
+  return h('div', {}, row, h('div', { class:'iedit' }, h('div', { class:'pf-l', text:'Received on' }), h('div', { style:'display:grid;gap:8px' }, di, h('button', { class:'main', style:'min-height:48px', text:'Mark received', onclick: () => { if (!di.value) return toast('Pick a date'); receiveBonusUi(x, di.value); } }))));
+}
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const confettiNow = () => confettiOk({ quiet:data.mascot.quiet, reduced:reducedMotion(), test:location.hash === '#test' });
+function confetti() { // ~2 seconds, a canvas that ignores taps and removes itself. No libraries, no network
+  if (!confettiNow() || $('confetti')) return;
+  const W = innerWidth, H = innerHeight, dpr = Math.min(2, devicePixelRatio || 1), cv = h('canvas', { id:'confetti', 'aria-hidden':'true' });
+  cv.width = W * dpr; cv.height = H * dpr; cv.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:9999'; document.body.append(cv);
+  const g = cv.getContext('2d'); g.scale(dpr, dpr); const cols = ['#f4b942', '#e0556b', '#3aa6e0', '#4cc38a', '#9b6be0', '#ffffff'];
+  const P = Array.from({ length:110 }, (_, i) => { const fromTop = i % 3 !== 0; return { x:fromTop ? Math.random() * W : W - 40, y:fromTop ? -10 - Math.random() * H * .25 : H * .55, vx:fromTop ? (Math.random() - .5) * 3 : -2 - Math.random() * 5, vy:fromTop ? 2 + Math.random() * 3.5 : -4 - Math.random() * 6, a:Math.random() * 6, va:(Math.random() - .5) * .35, w:5 + Math.random() * 6, c:cols[i % cols.length] }; });
+  const t0 = performance.now(), end = () => cv.remove(); setTimeout(end, 2600);
+  (function f(now) { const e = now - t0; if (!cv.isConnected) return; g.clearRect(0, 0, W, H); g.globalAlpha = Math.max(0, Math.min(1, (2200 - e) / 500));
+    P.forEach(p => { p.vy += .09; p.x += p.vx; p.y += p.vy; p.a += p.va; g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.fillStyle = p.c; g.fillRect(-p.w / 2, -p.w / 4, p.w, p.w / 2); g.restore(); });
+    if (e < 2300) requestAnimationFrame(f); else end(); })(t0);
+}
+function celebrate(text) { // quiet mode: nothing at all. Reduced motion: the bubble only. Replaces whatever bubble is showing
+  if (data.mascot.quiet || location.hash === '#test') return; confetti();
+  bubbleShow({ kind:'celebrate', text, mood:'proud', auto:true, buttons:[gotIt()] });
+}
+function checkRaiseCelebration() { // the first open on or after an agreed raise's date; older ones are only marked
+  const due = dueCelebrations(data, today()); if (!due.length) return;
+  due.forEach(c => markCelebrated(data, c)); save();
+  const c = due.filter(x => !x.stale)[0]; if (c && !BA.tour) celebrate(raiseLine(c));
+}
 function owedCard() {
   const t = today(), open = openOwed(data), got = data.owed.filter(o => o.paid).sort((a, b) => b.paidDate.localeCompare(a.paidDate)).slice(0, 5);
   const card = h('div', { class:'card', id:'owedCard' }, h('div', { class:'row sp', style:'margin:0 0 6px' }, secTitle('Owed to you', 'swap'),
@@ -1646,16 +1794,16 @@ function renderPlan() {
   const no = nextOccasion(data, t);
   if (no) s.append(h('div', { class:'hint occline' }, icon('cal', 16), 'Next occasion: ' + no.name + (no.approx ? ' (approx.)' : '') + ' ' + (no.inDays === 0 ? 'today' : no.inDays === 1 ? 'tomorrow' : 'in ' + no.inDays + ' days')));
   const soon = dueSoon(data, t);
-  if (!data.bills.length && !data.events.length && !planUi.form && !data.investments.some(v => v.plan.length)) {
+  if (!data.bills.length && !data.events.length && !planUi.form && !data.investments.some(v => v.plan.length) && !dueBonuses(data, t).length) {
     const art = h('div'); art.innerHTML = '<svg viewBox="0 0 200 140" width="200" height="140" aria-hidden="true"><ellipse cx="100" cy="126" rx="66" ry="8" fill="var(--surface-2)"/><rect x="50" y="30" width="100" height="86" rx="18" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="3"/><path d="M50 56h100M76 20v20M124 20v20" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/><circle cx="78" cy="82" r="9" fill="none" stroke="var(--accent)" stroke-width="3"/><path d="M74 82l3 3 6-7" stroke="var(--accent)" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M98 80h34M98 92h24" stroke="var(--accent)" stroke-width="4" stroke-linecap="round" opacity=".45"/></svg>';
     s.append(h('div', { class:'card flat empty' }, art, h('h2', { text:'No bills or events yet' }), h('p', { text:'Type a bill above, like "Rent 8000 on the 1st monthly", and tick it off when you pay.' })), owedCard());
     return;
   }
-  const due = h('div', { class:'card' }, secTitle('Due soon', 'bulb'));
-  if (!soon.length) due.append(h('div', { class:'muted', text:'Nothing due in the next 14 days.' }));
+  const due = h('div', { class:'card' }, secTitle('Due soon', 'bulb')), bon = dueBonuses(data, t);
+  if (!soon.length && !bon.length) due.append(h('div', { class:'muted', text:'Nothing due in the next 14 days.' }));
   [['Overdue', x => x.date < t, true], ['This week', x => x.date >= t && x.date < addDays(t, 7)], ['Later', x => x.date >= addDays(t, 7)]].forEach(([title, f, bad]) => {
-    const g = soon.filter(f); if (!g.length) return;
-    due.append(h('div', { class:'grp' + (bad ? ' bad' : ''), text:title }), ...g.map(it => planRow(it, true)));
+    const g = soon.filter(f), gb = bon.filter(f); if (!g.length && !gb.length) return;
+    due.append(h('div', { class:'grp' + (bad ? ' bad' : ''), text:title }), ...gb.map(x => bonusRow(x, t)), ...g.map(it => planRow(it, true)));
   });
   s.append(due);
   const bl = h('div', { class:'card' }, secTitle('Bills', 'wallet'));
@@ -1680,7 +1828,8 @@ function calGrid(y, m, ws) { // whole weeks covering month m (0-based) of year y
 }
 // everything that happens per day between two dates. Out = bills + cost events + installments (planned or done); spent = logged expenses
 function itemsInRange(d, a, b) {
-  const map = {}; for (let s = a; s <= b; s = addDays(s, 1)) map[s] = { bills:[], events:[], installs:[], income:[], owed:[], spent:[], spentTotal:0, outTotal:0, inTotal:0 };
+  const map = {}; for (let s = a; s <= b; s = addDays(s, 1)) map[s] = { bills:[], events:[], installs:[], income:[], owed:[], bonus:[], spent:[], spentTotal:0, outTotal:0, inTotal:0 };
+  (d.streams || []).forEach(s => (s.bonuses || []).forEach(bo => bonusOccIn(bo, a, b).forEach(date => { if (map[date]) map[date].bonus.push({ s, b:bo, date, amt:bo.amt }); }))); // expected bonus: shown, never added to the day totals
   (d.owed || []).forEach(o => { if (!o.paid && o.date && map[o.date]) map[o.date].owed.push({ o, date:o.date, amt:o.amt }); }); // expected money: shown, never added to the day totals
   d.bills.forEach(bl => {
     const cur = { freq:bl.freq, due:bl.due, day:bl.day };
@@ -1712,6 +1861,7 @@ function calPanel(date, r) {
   r.bills.forEach(x => add(x.done ? doneRow(x.name || (x.bill && x.bill.name) || 'Bill', h('span', {}, 'Paid'), x.amt) : planRow({ type:'bill', obj:x.bill, date:x.date }, x.next)));
   r.events.concat(r.income).forEach(x => add(x.logged ? doneRow(x.ev.title, h('span', {}, 'Done'), x.amt) : planRow({ type:'event', obj:x.ev, date:x.date, dayN:x.dayN, days:x.days }, x.next)));
   r.owed.forEach(x => add(owedRow(x.o, t)));
+  r.bonus.forEach(x => add(bonusRow(x, t)));
   occasionsFor(data, date, date).forEach(o => add(h('div', { class:'prow occrow' }, h('span', { class:'oflag lg', 'aria-hidden':'true' }), h('div', { class:'pbody', style:'cursor:default;min-height:48px' }, h('div', { class:'t', text:o.name + (o.approx ? ' (approx.)' : '') }),
     h('div', { class:'s', text:{ national:'National occasion', religious:'Religious occasion', seasonal:'Season' }[o.kind] + (o.days > 1 ? ' · day ' + o.dayN + ' of ' + o.days : '') + (o.approx ? ' · moon sighting can shift it by a day' : '') })))));
   r.installs.forEach(x => add(x.done ? doneRow(x.inv.name, h('span', {}, h('span', { class:'chipt', text:'Invest' }), ' Invested'), x.amt) : planRow({ type:'inst', obj:x.item, inv:x.inv, date:x.date }, true)));
@@ -1754,7 +1904,7 @@ function renderCalendar(s) {
   const grid = h('div', { class:'calgrid ' + (planUi.calDir || '') }); planUi.calDir = '';
   for (let i = 0; i < g.rows * 7; i++) {
     const date = addDays(g.start, i), r = map[date], dt = parse(date), inMonth = date.slice(0, 7) === mk, past = date < t;
-    const single = x => !(x.days > 1), cols = r.bills.map(() => CAL_COL.bill).concat(r.events.filter(single).map(() => CAL_COL.event), r.installs.map(() => CAL_COL.inst), r.income.filter(single).map(() => CAL_COL.inc), r.owed.map(() => CAL_COL.inc)),
+    const single = x => !(x.days > 1), cols = r.bills.map(() => CAL_COL.bill).concat(r.events.filter(single).map(() => CAL_COL.event), r.installs.map(() => CAL_COL.inst), r.income.filter(single).map(() => CAL_COL.inc), r.owed.map(() => CAL_COL.inc), r.bonus.map(() => CAL_COL.inc)),
       cnt = cols.length + r.events.length + r.income.length - r.events.filter(single).length - r.income.filter(single).length, lanes = rowLanes[Math.floor(i / 7)], oc = occMap[date] || [];
     const label = dt.toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long' }) + (oc.length ? ', ' + oc.map(o => o.name + (o.approx ? ' (approx.)' : '')).join(' and ') : '') + ', ' + cnt + (cnt === 1 ? ' item' : ' items') + (r.outTotal > 0 ? ', ' + fmt(r.outTotal).replace('EGP ', '') + ' out' : '') + (r.inTotal > 0 ? ', ' + fmt(r.inTotal).replace('EGP ', '') + ' in' : '') + (past && showSpend() && r.spentTotal > 0 ? ', ' + fmt(r.spentTotal).replace('EGP ', '') + ' spent' : '');
     grid.append(h('button', { class:'cal' + (past ? ' past' : '') + (inMonth ? '' : ' out') + (date === t ? ' now' : '') + (date === planUi.calSel ? ' sel' : '') + (r.outTotal > thr ? ' heavy' : ''), 'aria-label':label, 'aria-pressed':String(date === planUi.calSel), style:lanes.length ? 'position:relative;z-index:' + (10 - i % 7) : '',
@@ -1768,7 +1918,7 @@ function renderCalendar(s) {
   const dot = (c, l) => h('span', {}, h('span', { class:'dot', style:'background:' + c }), l);
   card.append(h('div', { class:'cfleg', style:'margin:12px 6px 0' }, dot(CAL_COL.bill, 'Bill'), dot(CAL_COL.event, 'Event'), dot(CAL_COL.inst, 'Investment'), dot(CAL_COL.inc, 'Income'), h('span', {}, h('span', { class:'dot heavysw' }), 'Heavy day'), data.holidays && data.holidays.on ? h('span', {}, h('span', { class:'oflag lg', style:'position:static;display:inline-block;margin-right:6px' }), 'Occasion') : null),
     h('label', { class:'chk', style:'margin:4px 6px 0' }, h('input', { type:'checkbox', checked:showSpend(), onchange: e => { data.calSpend = e.target.checked; save(); renderPlan(); } }), h('span', { class:'muted', text:'Show spending on past days' })));
-  if (!mdays.length && !Object.keys(map).some(k => k.slice(0, 7) === mk && (map[k].events.length || map[k].income.length || map[k].owed.length || map[k].spent.length))) card.append(h('div', { class:'muted', style:'text-align:center;margin-top:10px', text:'Nothing planned this month.' }));
+  if (!mdays.length && !Object.keys(map).some(k => k.slice(0, 7) === mk && (map[k].events.length || map[k].income.length || map[k].owed.length || map[k].bonus.length || map[k].spent.length))) card.append(h('div', { class:'muted', style:'text-align:center;margin-top:10px', text:'Nothing planned this month.' }));
   s.append(card, calPanel(planUi.calSel, map[planUi.calSel]));
 }
 
@@ -2131,7 +2281,7 @@ const seedOf = s => { let x = 2166136261; for (let i = 0; i < s.length; i++) x =
 const clip = (s, n) => s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s;
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const whenWord = (date, t) => date === t ? 'today' : date === addDays(t, 1) ? 'tomorrow' : 'on ' + parse(date).toLocaleDateString('en-GB', { weekday:'long' });
-const incomeOf = d => d.streams.filter(s => s.type === 'monthly').reduce((a, s) => a + (+s.amount || 0), 0);
+const incomeOf = (d, t) => d.streams.filter(s => s.type === 'monthly').reduce((a, s) => a + (amountOn(s, t || today()) || 0), 0);
 const dueItems = d => d.bills.map(b => ({ name:b.name, amt:b.varies ? 0 : b.amt, date:b.due, id:b.id }))
   .concat((d.investments || []).flatMap(v => v.plan.filter(x => !x.paid).map(x => ({ name:'Installment for ' + v.name, amt:x.amt, date:x.date, id:x.id })))).sort((a, b) => a.date.localeCompare(b.date));
 
@@ -2145,7 +2295,7 @@ function mascotFacts(d, t) {
   if (first && !d.expenses.some(x => x.date === t && disc(x))) for (let i = 1; i <= 30; i++) { const day = addDays(t, -i); if (day < first || d.expenses.some(x => x.date === day && disc(x))) break; streak++; }
   const eat = d.cats.find(c => c.name === 'Eating Out'), eatN = eat ? d.expenses.filter(x => x.cat === eat.id && x.date >= addDays(t, -6) && x.date <= t).length : 0;
   const soonCost = sum(evOccIn(d, t, addDays(t, 3), e => e.kind === 'cost').filter(x => x.date >= p.start && x.date <= p.end).map(x => ({ amt:x.e.amt }))); // so an event is not compared with a "safe" amount it already shrank
-  const inc = incomeOf(d), safe = inc > 0 ? safeToSpend(inc, sum(exp), daysLeft(p, t), pendingObligations(d, t, p.end, p.start) - soonCost) : 0;
+  const inc = incomeOf(d, t), safe = inc > 0 ? safeToSpend(inc, sum(exp), daysLeft(p, t), pendingObligations(d, t, p.end, p.start) - soonCost) : 0;
   return { p, exp, by, over, near, last, gap:last ? daysBetween(last, t) : 0, streak, eatN, inc, safe, y:addDays(t, -1) };
 }
 function situationCodes(d, t, f) { // which situations apply today, most specific first
@@ -2262,7 +2412,7 @@ function projectBalances(d, t, horizon) {
   d.events.forEach(e => { if (e.kind === 'cost' && !e.done && e.amt > 0) occurrencesOf(e, e.date, end).forEach(date => out(date, e.acct, e.amt, 'event', e.title)); });
   const excluded = [];
   d.streams.forEach(s => { if (s.type !== 'monthly' || !(s.amount > 0)) return; if (!(s.payDay >= 1)) { excluded.push(s.name); return; }
-    paydaysBetween(s, t, end).forEach(date => out(date, s.acct, -s.amount, 'income', s.name)); }); // a payday before today is already in the balance
+    paydaysBetween(s, t, end).forEach(date => out(date, s.acct, -amountOn(s, date), 'income', s.name)); }); // a payday before today is already in the balance. Agreed raises count from their date; planned raises and bonuses never do
   const accounts = [];
   d.accounts.forEach(a => {
     const credit = a.type === 'credit'; if (credit && !(a.limit > 0)) return;
@@ -2600,6 +2750,7 @@ function baronSettingsCard() {
     h('button', { class:'togg', 'aria-pressed':String(m.quiet), onclick:() => { m.quiet = !m.quiet; save(); baronApply(); renderSettings(); } },
       h('span', {}, h('b', { text:'Quiet mode' }), h('div', { class:'muted', text:'Hides Baron and his automatic bubbles. A ? button stays for help.' })), h('span', { class:'sw2' })),
     h('div', { class:'row', style:'margin-top:12px' }, h('button', { class:'grow', text:'Replay the tour', onclick:tourStart }), h('button', { class:'grow', text:'Show me a tip now', onclick:anotherTip })),
+    h('div', { class:'row' }, h('button', { class:'grow', text:'Preview celebration', onclick: () => { if (m.quiet) return toast('Quiet mode is on'); if (reducedMotion()) toast('Reduced motion is on: no confetti'); celebrate('Congratulations. This is how I celebrate a raise or a bonus.'); } })),
     h('div', { class:'muted', style:'margin-bottom:12px', text:'Baron teases only about spending habits and upcoming plans. Never about bills, debt, balances or income.' }),
     lib, h('div', { class:'muted', text:'Baron: ' + baronStatus() }));
 }
@@ -2658,7 +2809,7 @@ $('inboxfile').addEventListener('change', e => { // the file is only read and li
 });
 showTab('add');
 if (handleLaunchParams(location.search)) showTab('plan'); // opened from a link or the iPhone Shortcut with ?quick=...
-document.addEventListener('DOMContentLoaded', baronBoot); // deferred scripts (Three.js) have run by now; if it failed to load Baron becomes a flat badge
+document.addEventListener('DOMContentLoaded', baronBoot); document.addEventListener('DOMContentLoaded', () => { if (location.hash !== '#test') setTimeout(checkRaiseCelebration, 1500); }); // deferred scripts (Three.js) have run by now; if it failed to load Baron becomes a flat badge
 
 // ---------- self-check (open index.html#test and watch the console) ----------
 if (location.hash === '#test') {
@@ -3079,6 +3230,39 @@ if (location.hash === '#test') {
   const seen = new Set(); let bad = 0, cnt = 0; { let gg = bd(); budget(gg, 'Shopping', 1000); budget(gg, 'Food & Groceries', 1500); budget(gg, 'Eating Out', 500); bx(gg, 'c5', 100, '2027-01-02'); const nb = bd(); bx(nb, 'c4', 5, '2027-01-02');
     for (let s = '2027-01-01'; s <= '2027-12-31'; s = addDays(s, 1)) [gg, nb].forEach(dd => bubbleCandidates(dd, s, new Set()).filter(c => c.id.startsWith('occ:') || c.id.startsWith('greet:')).forEach(c => { cnt++; seen.add(c.text); if (NB.test(c.text) || c.text.length > 200 || /["\u201c\u201d]/.test(c.text)) bad++; })); }
   eq([cnt > 0, bad, seen.size > 6], [true, 0, true], 'every occasion line stays short, polite and free of banned words across a whole year');
+  }
+  { // ---- raises, bonuses, Baron's celebration ----
+  const NB = /broke|poor|debt|\bowe[ds]?\b|overdue|\blate\b|behind|negative|bankrupt|loser|lazy/i;
+  const SD = ex => Object.assign({ id:'s1', name:'Salary', amount:10000, type:'monthly', acct:'a1', payDay:25 }, ex || {}), R = o => Object.assign({ id:'r1', from:'2027-01-01', mode:'pct', val:10, yearly:true, until:'', agreed:true, note:'' }, o || {});
+  const S = ex => od({ streams:[SD(ex)] }, 1000), FC = d => JSON.stringify([projectBalances(d, '2026-06-10', 400), committedByMonth(d, '2026-06-01', 3), overdraftReport(d, '2026-06-10')]);
+  const am = (ex, date, o) => amountOn(S(ex).streams[0], date, o);
+  eq([am({ raises:[R()] }, '2026-12-31'), am({ raises:[R()] }, '2027-01-01'), am({ raises:[R()] }, '2027-12-31'), am({ raises:[R()] }, '2028-01-01'), am({ raises:[R()] }, '2029-01-01'), am({ raises:[R({ until:'2027-06-01' })] }, '2029-01-01')], [10000, 11000, 11000, 12100, 13310, 11000], 'yearly percent raises compound once a year and stop at the until date');
+  eq([am({ raises:[R({ mode:'amt', val:18000, yearly:false })] }, '2026-12-31'), am({ raises:[R({ mode:'amt', val:18000, yearly:false })] }, '2027-01-01'), am({ raises:[R({ mode:'pct', val:10, yearly:false }), R({ id:'r2', mode:'amt', val:15000, yearly:false, from:'2027-06-01' })] }, '2027-07-01'), am({ raises:[R({ mode:'pct', val:10, yearly:false })] }, '2028-05-01')], [10000, 18000, 15000, 11000], 'a new amount replaces it; a one-off percent applies once; later raises ignored before their date');
+  eq([am({ raises:[R({ agreed:false })] }, '2028-01-01'), am({ raises:[R({ agreed:false })] }, '2028-01-01', { all:true })], [10000, 12100], 'planned raises are ignored unless asked for');
+  const base = FC(S()), plan = S({ raises:[R({ agreed:false, from:'2026-07-01' })] }), agr = S({ raises:[R({ from:'2026-07-01' })] });
+  eq([FC(S({ raises:[] })) === base, FC(plan) === base, FC(agr) === base], [true, true, false], 'forecasts: no raises or only planned ones change nothing; an agreed raise does');
+  eq([incomeOf(S({ raises:[R()] }), '2027-02-01'), incomeOf(S({ raises:[R({ agreed:false })] }), '2027-02-01'), incomeOf(S(), '2027-02-01')], [11000, 10000, 10000], 'expected income uses a raise only when agreed');
+  eq([nextRaise(S({ raises:[R()] }).streams[0], '2026-12-30').date, nextRaise(S({ raises:[R()] }).streams[0], '2027-01-01').date, nextRaise(S({ raises:[R({ yearly:false })] }).streams[0], '2027-01-01'), nextRaise(S({ raises:[R({ agreed:false })] }).streams[0], '2026-12-30').planned], ['2027-01-01', '2028-01-01', null, true], 'next raise hint');
+  const BO = (ex) => ({ id:'b1', date:'2026-06-12', amt:20000, yearly:true, acct:'', note:'', doneDates:[] }), SB = ex => S({ bonuses:[Object.assign(BO(), ex || {})] });
+  const bs = SB(), bf = FC(bs), bal = d => balanceOf(d.accounts[0], d), bj = JSON.stringify(bs), b0 = bal(bs);
+  eq([FC(bs) === FC(S()), expectedIncome === undefined, incomeOf(bs, '2026-06-10')], [true, false, 10000], 'a bonus is never in forecasts or expected income');
+  eq([dueBonuses(bs, '2026-06-10').length, dueBonuses(bs, '2026-05-20').length, dueBonuses(bs, '2026-06-20').length, dueBonuses(bs, '2026-09-01').length, bonusNext(bs.streams[0].bonuses[0], '2026-09-01')], [1, 0, 1, 0, '2027-06-12'], 'due within 14 days, overdue stays for 60 days, then rolls to next year');
+  const cal0 = itemsInRange(bs, '2026-06-01', '2026-06-30')['2026-06-12']; eq([cal0.bonus.length, cal0.inTotal, cal0.outTotal], [1, 0, 0], 'a bonus shows on the calendar but never in the totals');
+  const bu = receiveBonus(bs, bs.streams[0], bs.streams[0].bonuses[0], '2026-06-12', '2026-06-13'), inc = bs.income[0];
+  eq([bs.income.length, inc.amt, inc.acct, inc.date, inc.bonusId, inc.bonusDate, inc.stream, bal(bs) - b0, sum(bs.income)], [1, 20000, 'a1', '2026-06-13', 'b1', '2026-06-12', 's1', 20000, 20000], 'a received bonus is one real income record that raises the balance');
+  eq([bonusNext(bs.streams[0].bonuses[0], '2026-06-20'), dueBonuses(bs, '2026-06-20').length, itemsInRange(bs, '2026-06-01', '2026-06-30')['2026-06-12'].bonus.length, itemsInRange(bs, '2027-06-01', '2027-06-30')['2027-06-12'].bonus.length], ['2027-06-12', 0, 0, 1], 'a yearly bonus moves to next year after the tick');
+  undoBonus(bs, bu); eq([JSON.stringify(bs), bal(bs)], [bj, b0], 'undo restores the data exactly');
+  const b1 = SB({ yearly:false, acct:'zzz' }); eq(b1.streams[0].bonuses[0].acct, '', 'an unknown account falls back to the stream account');
+  receiveBonus(b1, b1.streams[0], b1.streams[0].bonuses[0], '2026-06-12', '2026-06-12'); eq([bonusNext(b1.streams[0].bonuses[0], '2026-06-12'), dueBonuses(b1, '2026-06-12').length, b1.streams[0].bonuses.length, b1.income[0].acct], [null, 0, 1, 'a1'], 'a one-off received bonus leaves the due lists but stays in the stream');
+  const cd = S({ raises:[R()] });
+  eq([dueCelebrations(cd, '2026-12-31').length, dueCelebrations(cd, '2027-01-02').length, dueCelebrations(cd, '2027-01-02')[0].amt, dueCelebrations(cd, '2027-03-01')[0].stale, dueCelebrations(S({ raises:[R({ agreed:false })] }), '2027-01-02').length], [0, 1, 11000, true, 0], 'celebration is due on or after an agreed date only');
+  markCelebrated(cd, dueCelebrations(cd, '2027-01-02')[0]); eq([dueCelebrations(cd, '2027-06-01').length, dueCelebrations(cd, '2028-01-02').length, dueCelebrations(migrate(JSON.parse(JSON.stringify(cd))), '2027-06-01').length], [0, 1, 0], 'once per raise, once per year for a yearly one, and the flag survives migration');
+  const c1 = S({ raises:[R({ yearly:false })] }); markCelebrated(c1, dueCelebrations(c1, '2027-01-02')[0]); eq(dueCelebrations(c1, '2030-01-01').length, 0, 'a one-off raise celebrates once');
+  const lines = [raiseLine({ name:'Salary', amt:18000 }), raiseLine({ name:'A very long income stream name here', amt:1250.5 }), bonusLine(20000), bonusLine(500)];
+  eq([lines.some(x => NB.test(x)), lines.some(x => /["\u201c\u201d!]/.test(x)), lines[0], lines[2]], [false, false, 'Salary just went up to EGP 18,000. Well deserved. Decide now what the extra will do, before it disappears.', 'EGP 20,000 received. Congratulations. Shall some of it go to savings or an investment?'], 'celebration lines are warm, short and free of banned words');
+  eq([confettiOk({}), confettiOk({ quiet:true }), confettiOk({ reduced:true }), confettiOk({ test:true }), confettiNow()], [true, false, false, false, false], 'confetti guard: quiet, reduced motion and #test get none');
+  const mr = bd({ streams:[{ id:'x', name:'A', amount:5, type:'monthly', acct:'a1' }, { id:'y', name:'B', amount:5, type:'irregular', acct:'a1', raises:[{ from:'bad', val:5, mode:'pct' }, { from:'2027-01-01', val:0, mode:'pct' }, null, { from:'2027-01-01', val:5, mode:'pct', yearly:1, agreed:1 }, { from:'2027-01-01', val:5, mode:'amt', yearly:true }], bonuses:[{ date:'2026-01-01', amt:0 }, { date:'2026-01-01', amt:9, doneDates:['2026-01-01', 'bad'] }] }] });
+  eq([mr.streams[0].raises, mr.streams[0].bonuses, mr.streams[1].raises.length, mr.streams[1].raises[0].yearly, mr.streams[1].raises[1].yearly, mr.streams[1].bonuses.length, mr.streams[1].bonuses[0].doneDates, JSON.stringify(migrate(JSON.parse(JSON.stringify(mr))).streams) === JSON.stringify(mr.streams)], [[], [], 2, true, false, 1, ['2026-01-01'], true], 'old streams get empty lists, bad rows are cleaned, migration is idempotent');
   }
   console.log('self-check finished (no assertion errors above = pass)');
 }
