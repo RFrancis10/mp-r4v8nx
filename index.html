@@ -69,6 +69,11 @@ section { display:none; } section.on { display:block; } nav button[hidden] { dis
 .sec .meta { margin-left:auto; font-size:12px; font-weight:700; letter-spacing:0; text-transform:none; color:var(--muted); }
 .card.tap, .banner, .rrow, .prow { transition:transform .15s ease; } .card.tap:active, .banner:active, .rrow:active { transform:scale(.985); }
 @media (hover:hover) { .card.tap:hover { transform:translateY(-2px); } }
+.plv.pos { color:var(--good); } .plv.neg { color:var(--bad); opacity:.85; } .plv.zero { color:var(--muted); }
+.hero .hpl { font-weight:800; } .hero .hpl.pos { color:#c6f7d9; } .hero .hpl.neg { color:#ffd9d9; } .hero .hpl.zero { color:inherit; }
+.colive { margin:12px 0 0; padding:10px 12px; border-radius:14px; background:var(--surface-2); font-weight:700; font-size:14px; } .colive.pos { color:var(--good); } .colive.neg { color:var(--bad); }
+.hstats { display:flex; flex-wrap:wrap; gap:2px 14px; margin:8px 0 0; font-size:13px; color:var(--muted); } .hstats b { color:var(--text); } .hstats b.pos { color:var(--good); } .hstats b.neg { color:var(--bad); opacity:.9; }
+.chipt.closed { background:var(--surface-2); color:var(--muted); margin-left:4px; }
 .tick { position:relative; } .drawck { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#fff; pointer-events:none; }
 .drawck::before { content:''; position:absolute; width:28px; height:28px; border-radius:50%; background:var(--good); } .drawck svg { position:relative; width:18px; height:18px; }
 .drawck path { stroke-dasharray:24; stroke-dashoffset:24; animation:draw .25s .02s ease-out forwards; }
@@ -408,7 +413,9 @@ function migrate(d) {
     v.phases = (Array.isArray(v.phases) ? v.phases : []).filter(p => p && +p.amt > 0 && +p.n >= 1).map(p => ({ amt:+p.amt, n:Math.floor(+p.n), every:[1, 3, 12].includes(+p.every) ? +p.every : 1 }));
     v.lumps = (Array.isArray(v.lumps) ? v.lumps : []).filter(l => l && +l.amt > 0 && typeof l.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(l.date)).map(l => ({ date:l.date, amt:+l.amt }));
     if (v.rule && typeof v.rule === 'object') { const r = v.rule; r.amt = +r.amt || 0; r.count = r.count == null ? null : +r.count || null; if (typeof r.start !== 'string') r.start = iso(new Date()); if (!r.day) r.day = parse(r.start).getDate(); if (typeof r.n !== 'number') r.n = v.plan.length; } else v.rule = null; });
-  d.contribs.forEach(c => { c.kind = c.kind === 'out' ? 'out' : 'in'; c.units = c.units > 0 ? +c.units : null; c.planItem = c.planItem || null; c.note = c.note || ''; });
+  d.contribs.forEach(c => { c.kind = c.kind === 'out' ? 'out' : 'in'; c.units = c.units > 0 ? +c.units : null; c.planItem = c.planItem || null; c.note = c.note || '';
+    if (c.kind === 'out') { c.amt = +c.amt || 0; c.cost = c.cost >= 0 ? r2(+c.cost) : c.amt; c.pl = r2(c.amt - c.cost); c.full = c.full === true; } else { delete c.cost; delete c.pl; delete c.full; } });
+  d.investments.forEach(v => { if (typeof v.closed !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v.closed)) delete v.closed; v.plan.forEach(x => { if (x.cancelled === true && !x.paid) x.cancelled = true; else delete x.cancelled; }); });
   d.investments.forEach(v => ensureHorizon(v, iso(new Date())));
   d.owed = d.owed.filter(o => o && typeof o === 'object' && +o.amt > 0); const isD = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
   d.owed.forEach(o => { o.id = o.id || uid(); o.who = String(o.who || 'Someone').trim() || 'Someone'; o.amt = +o.amt; o.date = isD(o.date) ? o.date : ''; o.note = o.note || ''; o.paid = !!o.paid; o.paidDate = o.paid && isD(o.paidDate) ? o.paidDate : ''; o.incomeId = o.paid && typeof o.incomeId === 'string' ? o.incomeId : ''; });
@@ -559,14 +566,14 @@ function pendingObligations(d, todayStr, end, start) {
     for (let i = 0; i < 400 && cur.due <= end; i++) { total += amt; const n = nextDue(cur); if (!n) break; cur.due = n; }
   });
   evOccIn(d, start, end, e => e.kind === 'cost').forEach(x => { total += x.e.amt; });
-  (d.investments || []).forEach(v => v.plan.forEach(x => { if (!x.paid && x.date <= end) total += x.amt; })); // unpaid installments, overdue included
+  (d.investments || []).forEach(v => v.plan.forEach(x => { if (!x.paid && !x.cancelled && x.date <= end) total += x.amt; })); // unpaid installments, overdue included
   return total;
 }
 function dueSoon(d, todayStr) { // unpaid bills, undone events and investment installments due within 14 days, plus everything overdue
   const lim = addDays(todayStr, 14);
   return d.bills.filter(b => b.due <= lim).map(b => ({ type:'bill', obj:b, date:b.due }))
     .concat(d.events.filter(e => !e.done && e.date <= lim).map(e => ({ type:'event', obj:e, date:e.date })))
-    .concat((d.investments || []).flatMap(v => v.plan.filter(x => !x.paid && x.date <= lim).map(x => ({ type:'inst', obj:x, inv:v, date:x.date }))))
+    .concat((d.investments || []).flatMap(v => v.plan.filter(x => !x.paid && !x.cancelled && x.date <= lim).map(x => ({ type:'inst', obj:x, inv:v, date:x.date }))))
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
@@ -575,8 +582,48 @@ const INV_TYPES = ['Fund', 'Stock', 'Gold', 'Certificate', 'Real estate', 'Other
 // "before" = money put in before MIZaneya: counts in totals and progress only. It is never a contribution, so it never touches cash flow, balances or forecasts.
 const beforeOf = (d, id) => { const v = (d.investments || []).find(x => x.id === id); return v && v.before && v.before.amt > 0 ? v.before.amt : 0; };
 const beforeTotal = d => (d.investments || []).reduce((t, v) => t + (v.before && v.before.amt > 0 ? v.before.amt : 0), 0);
-const investedOf = (d, id) => beforeOf(d, id) + d.contribs.filter(c => c.inv === id).reduce((t, c) => t + (c.kind === 'out' ? -c.amt : c.amt), 0);
+// a cash out ('out' contribution): amt = money received, cost = the part of the invested money it covers (older ones: cost = amt), pl = amt - cost. Only cost leaves "invested"; the account always gets the full amt.
+const costOf = c => c.kind === 'out' ? (c.cost >= 0 ? +c.cost : c.amt) : c.amt;
+const investedOf = (d, id) => beforeOf(d, id) + d.contribs.filter(c => c.inv === id).reduce((t, c) => t + (c.kind === 'out' ? -costOf(c) : c.amt), 0);
 const grossOf = d => ({ inn:sum(d.contribs.filter(c => c.kind === 'in')), out:sum(d.contribs.filter(c => c.kind === 'out')), before:beforeTotal(d) });
+const realisedOf = (d, id) => r2(d.contribs.filter(c => c.kind === 'out' && (id == null || c.inv === id)).reduce((t, c) => t + (c.amt - costOf(c)), 0));
+const withdrawnOf = (d, id) => r2(d.contribs.filter(c => c.kind === 'out' && (id == null || c.inv === id)).reduce((t, c) => t + c.amt, 0));
+function totalsX(d) { const g = grossOf(d), cost = r2(sum(d.contribs.filter(c => c.kind === 'out').map(c => ({ amt:costOf(c) })))); return { putIn:r2(g.before + g.inn), cost, invested:r2(g.before + g.inn - cost), withdrawn:r2(g.out), realised:realisedOf(d) }; } // invested = put in minus the cost already taken out, so nothing is counted twice
+const copyJ = x => JSON.parse(JSON.stringify(x));
+function validateCashOut(d, o, exceptId) { // o: { inv, amt, cost, full, acct, date }. Returns an error text or null
+  const v = d.investments.find(x => x.id === o.inv); if (!v) return 'Pick an investment.';
+  if (!(numAny(o.amt) > 0)) return 'Enter how much you got back, above 0.';
+  if (!o.date || iso(parse(o.date)) !== o.date) return 'Pick a date.'; if (o.date > addDays(today(), 1)) return 'The date cannot be more than a day ahead.';
+  if (!d.accounts.some(a => a.id === o.acct)) return 'Pick an account.';
+  const old = exceptId ? d.contribs.find(c => c.id === exceptId) : null, avail = r2(Math.max(0, investedOf(d, o.inv) + (old ? costOf(old) : 0)));
+  if (!o.full) { const c = numAny(o.cost); if (!(c >= 0) || String(o.cost).trim() === '') return 'Enter how much of your invested money this covers (0 or more).'; if (c > avail + 0.001) return 'That is more than the ' + fmt(avail) + ' you still have invested.'; }
+  return null;
+}
+function cashOut(d, o) { // adds exactly one 'out' contribution. A full exit takes the whole remaining cost, closes the investment and (optionally) cancels its unpaid installments. undoCashOut restores everything
+  const err = validateCashOut(d, o); if (err) return { err };
+  const v = d.investments.find(x => x.id === o.inv), snap = copyJ(v), amt = r2(numAny(o.amt)), cost = o.full ? r2(Math.max(0, investedOf(d, o.inv))) : r2(numAny(o.cost));
+  const c = { id:uid(), inv:o.inv, acct:o.acct, amt, cost, pl:r2(amt - cost), full:!!o.full, date:o.date, units:null, kind:'out', planItem:null, note:String(o.note || '').slice(0, 80), ts:Date.now() };
+  d.contribs.push(c);
+  if (c.full) { v.closed = c.date; if (o.stop !== false) v.plan.forEach(x => { if (!x.paid) x.cancelled = true; }); }
+  return { u:{ contribId:c.id, snap } };
+}
+function undoCashOut(d, u) { d.contribs = d.contribs.filter(x => x.id !== u.contribId); const i = d.investments.findIndex(x => x.id === u.snap.id); if (i >= 0) d.investments[i] = u.snap; else d.investments.push(u.snap); }
+function editCashOut(d, id, o) { // o: { amt, cost, date, acct, note }. Returns { err } or { u }
+  const i = d.contribs.findIndex(c => c.id === id && c.kind === 'out'); if (i < 0) return { err:'Not found.' };
+  const c = d.contribs[i], err = validateCashOut(d, { inv:c.inv, amt:o.amt, cost:o.cost, full:false, acct:o.acct, date:o.date }, id); if (err) return { err };
+  const u = { before:copyJ(c), inv:copyJ(d.investments.find(v => v.id === c.inv)) }, amt = r2(numAny(o.amt)), cost = r2(numAny(o.cost));
+  Object.assign(c, { amt, cost, pl:r2(amt - cost), date:o.date, acct:o.acct, note:String(o.note || '').slice(0, 80) });
+  const v = d.investments.find(x => x.id === c.inv); if (c.full && v) v.closed = c.date;
+  return { u };
+}
+function undoEditCashOut(d, u) { const i = d.contribs.findIndex(c => c.id === u.before.id); if (i >= 0) d.contribs[i] = u.before; const j = d.investments.findIndex(v => v.id === u.inv.id); if (j >= 0) d.investments[j] = u.inv; }
+function deleteCashOut(d, id) { // removing a full exit reopens the investment and brings its cancelled installments back
+  const i = d.contribs.findIndex(c => c.id === id && c.kind === 'out'); if (i < 0) return null;
+  const c = d.contribs[i], vi = d.investments.findIndex(v => v.id === c.inv), u = { i, c:copyJ(c), inv:vi >= 0 ? copyJ(d.investments[vi]) : null };
+  d.contribs.splice(i, 1); if (c.full && vi >= 0) { const v = d.investments[vi]; delete v.closed; v.plan.forEach(x => { delete x.cancelled; }); }
+  return u;
+}
+function undoDeleteCashOut(d, u) { d.contribs.splice(u.i, 0, u.c); if (u.inv) { const j = d.investments.findIndex(v => v.id === u.inv.id); if (j >= 0) d.investments[j] = u.inv; } }
 // Build schedule: phases [{amt, n, every(months)}] run one after another from `start` (day of month clamps), lumps [{date, amt}] are extra rows on their own dates
 function buildPhasePlan(start, phases, lumps) {
   if (!start || !/^\d{4}-\d{2}-\d{2}$/.test(start) || iso(parse(start)) !== start) return { error:'Pick the first installment date.' };
@@ -592,8 +639,8 @@ function buildPhasePlan(start, phases, lumps) {
   return { items, count:items.length, first:items[0].date, last:items[items.length - 1].date, total:sum(items) };
 }
 function ensureHorizon(inv, todayStr) { // "until I stop" plans keep >= 12 future unpaid installments; counted plans are generated in full
-  const r = inv.rule; if (!r) return;
-  const fut = () => inv.plan.filter(x => !x.paid && x.date >= todayStr).length;
+  const r = inv.rule; if (!r || inv.closed) return; // a closed investment gets no new rows
+  const fut = () => inv.plan.filter(x => !x.paid && !x.cancelled && x.date >= todayStr).length;
   for (let g = 0; g < 700 && (r.count == null ? fut() < 12 : r.n < r.count); g++) { inv.plan.push({ id:uid(), date:addMonthsClamped(r.start, r.n, r.day), amt:r.amt, paid:false }); r.n++; }
   inv.plan.sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -640,7 +687,7 @@ function committedByMonth(d, startISO, months) {
   });
   const lastDay = iso(new Date(+last.slice(0, 4), +last.slice(5) , 0));
   evOccIn(d, '0000-01-01', lastDay, e => e.kind === 'cost').forEach(x => { const o = slot(x.date); if (o) o.events += x.e.amt; });
-  (d.investments || []).forEach(v => v.plan.forEach(x => { if (!x.paid) { const o = slot(x.date); if (o) o.invest += x.amt; } }));
+  (d.investments || []).forEach(v => v.plan.forEach(x => { if (!x.paid && !x.cancelled) { const o = slot(x.date); if (o) o.invest += x.amt; } }));
   out.forEach(o => { o.total = o.bills + o.invest + o.events; });
   return out;
 }
@@ -1874,9 +1921,9 @@ function coinFly(el) { // one tiny coin rises from the button and fades, about 6
   c.style.cssText = 'position:fixed;left:' + (r.left + r.width / 2 - 11) + 'px;top:' + (r.top + r.height / 2 - 11) + 'px;pointer-events:none;z-index:9999'; document.body.append(c);
   const a = c.animate([{ transform:'translateY(0) scale(.8)', opacity:1 }, { transform:'translateY(-64px) scale(1.1)', opacity:1, offset:.6 }, { transform:'translateY(-92px) scale(1)', opacity:0 }], { duration:600, easing:'ease-out' }); a.onfinish = () => c.remove(); setTimeout(() => c.remove(), 900);
 }
-const MS_IDS = ['first_expense', 'streak7', 'bill_ontime', 'month_under', 'first_inst'];
+const MS_IDS = ['first_expense', 'streak7', 'bill_ontime', 'month_under', 'first_inst', 'first_profit'];
 const MS_LINES = { first_expense:'Your first expense is logged. Every good ledger starts exactly here.', streak7:'Seven days in a row of logging. That is a habit forming.', bill_ontime:'A bill paid on time. That is money kept in good order.',
-  month_under:'Last month stayed within your budgets. Quietly excellent.', first_inst:'Your first investment installment is in. Patience compounds.' };
+  month_under:'Last month stayed within your budgets. Quietly excellent.', first_inst:'Your first investment installment is in. Patience compounds.', first_profit:'Your first cash out came back with a gain. Well judged.' };
 function logStreakDays(d, t) { // consecutive days with at least one expense the user logged (an automatic fee does not count); today may still be open
   const days = new Set(d.expenses.filter(x => !x.auto).map(x => x.date)); let day = days.has(t) ? t : addDays(t, -1), n = 0; while (days.has(day) && n < 400) { n++; day = addDays(day, -1); } return n;
 }
@@ -1884,6 +1931,7 @@ function milestonesDue(d, t) { // newly true and not yet done or queued
   const m = d.milestones, out = [];
   if (d.expenses.some(x => !x.auto)) out.push('first_expense'); if (logStreakDays(d, t) >= 7) out.push('streak7');
   if (d.expenses.some(x => x.billId && x.due && x.date <= x.due)) out.push('bill_ontime'); if ((d.contribs || []).some(x => x.kind === 'in' && x.planItem)) out.push('first_inst');
+  if ((d.contribs || []).some(x => x.kind === 'out' && x.amt > costOf(x))) out.push('first_profit');
   return out.filter(id => !m.done.includes(id) && !m.queued.includes(id));
 }
 function monthUnder(d, t) { // the period BEFORE the current one: every budgeted category within its budget, and something was spent
@@ -2093,7 +2141,7 @@ function itemsInRange(d, a, b) {
     else { const ev = d.events.find(k => k.id === x.eventId); if (ev && ev.rep && ev.rep !== 'once' && ev.date !== x.date) r.events.push({ ev, date:x.date, amt:x.amt, done:true, logged:true, next:false }); } }); // one logged occurrence of a series
   (modOf(d, 'events') ? d.events : []).forEach(e => spansIn(e, a, b).forEach(sp => { for (let k = 0; k < sp.days; k++) { const date = addDays(sp.start, k), r = map[date]; if (!r) continue; // a multi-day event is listed on each of its days; the money only on the first
     (e.kind === 'income' ? r.income : r.events).push({ ev:e, date, amt:e.amt, done:e.done, next:k === 0 && sp.start === e.date && !e.done, span:sp, dayN:k + 1, days:sp.days, cont:k > 0 }); } }));
-  (modOf(d, 'invest') ? d.investments || [] : []).forEach(v => v.plan.forEach(x => { const date = x.paid ? (x.paidDate || x.date) : x.date, r = map[date];
+  (modOf(d, 'invest') ? d.investments || [] : []).forEach(v => v.plan.forEach(x => { if (x.cancelled) return; const date = x.paid ? (x.paidDate || x.date) : x.date, r = map[date];
     if (r) r.installs.push({ inv:v, item:x, date, done:x.paid, amt:x.paid ? ((d.contribs || []).find(c => c.id === x.contribId) || x).amt : x.amt }); }));
   Object.keys(map).forEach(k => { const r = map[k];
     r.outTotal = r.bills.reduce((t, x) => t + x.amt, 0) + r.events.reduce((t, x) => t + (x.ev.kind === 'cost' && !x.cont ? x.amt : 0), 0) + r.installs.reduce((t, x) => t + x.amt, 0);
@@ -2180,17 +2228,18 @@ const fullDay = s => parse(s).toLocaleDateString('en-GB', { day:'numeric', month
 const typeHue = t => { const i = INV_TYPES.findIndex(x => x.toLowerCase() === String(t).trim().toLowerCase()); if (i >= 0) return [160, 215, 45, 265, 20, 330][i]; let k = 0; String(t).split('').forEach(c => { k = (k * 31 + c.charCodeAt(0)) % 360; }); return k; };
 const CF = { bills:['Bills', 'hsl(215 72% 58%)'], invest:['Investments', 'hsl(265 58% 62%)'], events:['Events', 'hsl(28 88% 56%)'] };
 function planStats(v) {
-  const paid = v.plan.filter(x => x.paid), open = v.plan.filter(x => !x.paid);
+  const pl = v.plan.filter(x => !x.cancelled), paid = pl.filter(x => x.paid), open = pl.filter(x => !x.paid);
   const paidSum = sum(paid.map(x => ({ amt:(data.contribs.find(c => c.id === x.contribId) || x).amt }))), openSum = sum(open);
   const bf = v.before && v.before.amt > 0 ? v.before.amt : 0, ib = v.instBefore || 0;
-  return { paidN:paid.length, openN:open.length, paidSum, openSum, total:v.plan.length, committed:paidSum + openSum, before:bf, instBefore:ib, doneN:ib + paid.length, allN:ib + v.plan.length, doneAmt:bf + paidSum, allAmt:bf + paidSum + openSum, finite:v.rule ? v.rule.count != null : v.plan.length > 0, next:earliestOpen(v) };
+  return { paidN:paid.length, openN:open.length, paidSum, openSum, total:pl.length, committed:paidSum + openSum, before:bf, instBefore:ib, doneN:ib + paid.length, allN:ib + pl.length, doneAmt:bf + paidSum, allAmt:bf + paidSum + openSum, finite:v.rule ? v.rule.count != null : pl.length > 0, next:earliestOpen(v) };
 }
-const earliestOpen = v => v.plan.filter(i => !i.paid).reduce((m, i) => !m || i.date < m.date ? i : m, null);
+const earliestOpen = v => v.plan.filter(i => !i.paid && !i.cancelled).reduce((m, i) => !m || i.date < m.date ? i : m, null);
 function nextInst() { let best = null; data.investments.forEach(v => { const x = earliestOpen(v); if (x && (!best || x.date < best.item.date)) best = { inv:v, item:x }; }); return best; }
 function investHero() {
-  const g = grossOf(data), nx = nextInst(), t = today();
-  return h('div', { class:'hero' }, h('div', { class:'lbl', text:'Invested so far' }), h('div', { class:'hero-big', text:fmt(g.before + g.inn - g.out) }),
-    h('div', { class:'dates', text:(g.before > 0 ? 'Before MIZaneya ' + fmt(g.before) + ' · ' : '') + 'Put in ' + fmt(g.inn) + (g.out > 0 ? ' · Withdrawn ' + fmt(g.out) : '') }),
+  const g = grossOf(data), tx = totalsX(data), nx = nextInst(), t = today();
+  return h('div', { class:'hero' }, h('div', { class:'lbl', text:'Invested so far' }), h('div', { class:'hero-big', text:fmt(tx.invested) }),
+    h('div', { class:'dates', text:(g.before > 0 ? 'Before MIZaneya ' + fmt(g.before) + ' · ' : '') + 'Total put in ' + fmt(tx.putIn) + (tx.withdrawn > 0 ? ' · Withdrawn ' + fmt(tx.withdrawn) : '') }),
+    tx.withdrawn > 0 ? h('div', { class:'dates hpl ' + plCls(tx.realised).replace('plv ', ''), text:'Realised profit/loss ' + plSign(tx.realised) }) : null,
     h('div', { class:'safe' }, h('div', { class:'lbl', text:'Next installment' }),
       nx ? h('div', {}, h('div', { class:'num', style:'font-size:20px', text:nx.inv.name + ' ' + fmt(nx.item.amt) }), h('div', { class:'sub', text:(nx.item.date < t ? 'Overdue since ' : 'On ') + longDay(nx.item.date) })) : h('div', { class:'sub', style:'font-size:14px', text:'No installments scheduled. Add a plan to an investment.' })));
 }
@@ -2199,23 +2248,25 @@ function cashflowCard() {
   if (!data.investments.length && !rows.some(r => r.total > 0)) return null;
   const card = h('div', { class:'card' }, h('div', { class:'row sp', style:'margin:0 0 12px' }, secTitle('Cashflow ahead', 'chart'),
     h('div', { class:'tog' }, ...[6, 12].map(m => h('button', { class:invUi.months === m ? 'sel' : '', 'aria-pressed':String(invUi.months === m), text:m + ' mo', onclick: () => { invUi.months = m; renderInvest(); } })))));
-  const allT = rows.reduce((t, r) => t + r.total, 0);
-  if (allT <= 0) { card.append(h('div', { class:'muted', text:'Nothing is committed in the next ' + n + ' months. Bills, installments and planned costs will stack up here.' })); return card; }
-  const max = niceMax(Math.max(...rows.map(r => r.total), inc)), W = 320, H = 180, L = 34, T = 12, B = 22, pw = W - L - 4, ph = H - T - B, bw = pw / n, yOf = v => T + ph * (1 - v / max);
+  const allT = rows.reduce((t, r) => t + r.total, 0), back = {}; data.contribs.forEach(c => { if (c.kind === 'out') { const k = c.date.slice(0, 7); back[k] = (back[k] || 0) + c.amt; } }); // cash outs that already happened this month: money back, never forecast
+  const backT = rows.reduce((t, r) => t + (back[r.ym] || 0), 0);
+  if (allT <= 0 && backT <= 0) { card.append(h('div', { class:'muted', text:'Nothing is committed in the next ' + n + ' months. Bills, installments and planned costs will stack up here.' })); return card; }
+  const max = niceMax(Math.max(...rows.map(r => r.total), inc, ...rows.map(r => back[r.ym] || 0))), W = 320, H = 180, L = 34, T = 12, B = 22, pw = W - L - 4, ph = H - T - B, bw = pw / n, yOf = v => T + ph * (1 - v / max);
   let svg = '<svg class="chartsvg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Committed money per month: bills, investment installments and planned costs">';
   [0, .5, 1].forEach(f => { const y = yOf(max * f); svg += '<line class="gl" x1="' + L + '" x2="' + (W - 4) + '" y1="' + y + '" y2="' + y + '"/><text x="' + (L - 5) + '" y="' + (y + 3.5) + '" text-anchor="end">' + short(max * f) + '</text>'; });
   const flagged = new Set(overdraftReport(data, today()).proj.accounts.flatMap(a => a.months));
   rows.forEach((r, i) => {
-    const x = L + i * bw, bx = x + bw * .16, w = bw * .68; let y = T + ph;
-    if (flagged.has(r.ym)) svg += '<circle class="wflag" cx="' + (x + bw / 2) + '" cy="' + (H - 15) + '" r="3.4"/>';
+    const bk = back[r.ym] || 0, x = L + i * bw, bx = x + bw * .16, w = bw * (bk > 0 ? .4 : .68); let y = T + ph;    if (flagged.has(r.ym)) svg += '<circle class="wflag" cx="' + (x + bw / 2) + '" cy="' + (H - 15) + '" r="3.4"/>';
     if (i === 0) svg += '<rect class="today-band" x="' + x + '" y="' + T + '" width="' + bw + '" height="' + ph + '" rx="4"/>';
     Object.keys(CF).forEach(k => { if (r[k] > 0) { const hh = ph * r[k] / max; y -= hh; svg += '<rect class="cfb" style="fill:' + CF[k][1] + ';animation-delay:' + i * 25 + 'ms" x="' + bx + '" y="' + y + '" width="' + w + '" height="' + Math.max(1, hh - .6) + '" rx="2"/>'; } });
+    if (bk > 0) { const hb = ph * bk / max; svg += '<rect class="cfb" style="fill:hsl(150 55% 42%);animation-delay:' + i * 25 + 'ms" x="' + (bx + w + 2) + '" y="' + (T + ph - hb) + '" width="' + (bw * .28) + '" height="' + Math.max(1, hb) + '" rx="2"><title>Cash out ' + fmt(bk) + '</title></rect>'; }
     svg += '<text class="' + (i === 0 ? 'now' : '') + '" x="' + (x + bw / 2) + '" y="' + (H - 6) + '" text-anchor="middle">' + parse(r.month).toLocaleDateString('en-GB', { month:'short' }) + '</text>';
   });
   if (inc > 0) svg += '<line class="incl" x1="' + L + '" x2="' + (W - 4) + '" y1="' + yOf(inc) + '" y2="' + yOf(inc) + '"/>';
   svg += '</svg>';
   const cw = h('div'); cw.innerHTML = svg; card.append(cw);
   const leg = h('div', { class:'cfleg' }); Object.keys(CF).forEach(k => { const t = rows.reduce((a, r) => a + r[k], 0); if (t > 0) leg.append(h('span', {}, h('span', { class:'dot', style:'background:' + CF[k][1] }), CF[k][0] + ' ', h('b', { text:short(t) }))); });
+  if (backT > 0) leg.append(h('span', {}, h('span', { class:'dot', style:'background:hsl(150 55% 42%)' }), 'Cash out ', h('b', { text:short(backT) })));
   if (inc > 0) leg.append(h('span', {}, h('span', { class:'dot dash' }), 'Expected income ', h('b', { text:short(inc) })));
   if (flagged.size && rows.some(r => flagged.has(r.ym))) leg.append(h('span', {}, h('span', { class:'dot', style:'background:var(--bad);border-radius:50%' }), 'Projected shortfall'));
   const ins = cashflowInsight(rows, inc);
@@ -2234,12 +2285,49 @@ function allocCard() {
   parts.forEach(x => card.append(h('div', { class:'leg' }, h('span', { class:'dot', style:'background:hsl(' + typeHue(x.name) + ' 60% 52%)' }), h('span', { class:'nm', text:x.name }), h('span', { class:'pc', text:Math.round(x.v / tot * 100) + '%' }), h('b', { text:fmt(x.v) }))));
   return card;
 }
+const plSign = n => (n > 0 ? '+' : n < 0 ? '-' : '') + moneyX(Math.abs(n)), plWord = (pl, cost) => pl > 0 ? 'profit ' + plSign(pl) + (cost > 0 ? ' (+' + Math.round(pl / cost * 100) + '%)' : '') : pl < 0 ? 'loss ' + plSign(pl) + (cost > 0 ? ' (-' + Math.round(-pl / cost * 100) + '%)' : '') : 'no profit or loss';
+const plCls = n => 'plv ' + (n > 0 ? 'pos' : n < 0 ? 'neg' : 'zero');
+function coOpen(invId, editId) { // the cash out sheet: new (editId null) or edit/delete of an existing one. Same sheet look as the transaction edit sheet
+  txClose(); const v = data.investments.find(x => x.id === invId), ex = editId ? data.contribs.find(c => c.id === editId && c.kind === 'out') : null; if (!v || (editId && !ex)) return;
+  const sheet = h('div', { id:'txsheet', role:'dialog', 'aria-modal':'true', 'aria-label':ex ? 'Edit cash out' : 'Cash out' }), box = h('div', { class:'sheet' }); sheet.append(box); sheet.addEventListener('click', e => { if (e.target === sheet) txClose(); });
+  document.body.append(sheet); bubbleHide(true); sheetIn(sheet);
+  const remaining = r2(Math.max(0, investedOf(data, v.id) + (ex ? costOf(ex) : 0))), hasRows = v.plan.some(x => !x.paid && !x.cancelled), S = { full:ex ? ex.full : false, touched:!!ex, stop:true };
+  const lab = t => h('div', { class:'tx-l', text:t }), err = h('div', { class:'neg', style:'font-weight:600;margin:8px 0' }), live = h('div', { class:'colive', 'aria-live':'polite' });
+  const amt = h('input', { inputMode:'decimal', value:ex ? String(ex.amt) : '', placeholder:'Amount received', 'aria-label':'Amount received', oninput: () => { if (!S.touched) cost.value = def(); line(); } }),
+    date = h('input', { type:'date', value:ex ? ex.date : today(), max:addDays(today(), 1), 'aria-label':'Date' }), acct = acctSelect(ex ? ex.acct : v.acct, () => {}), note = h('input', { value:ex ? ex.note : '', maxLength:80, placeholder:'Optional', 'aria-label':'Note' });
+  const def = () => { const a = numAny(amt.value); return a > 0 ? String(r2(Math.min(a, remaining))) : ''; };
+  const cost = h('input', { inputMode:'decimal', value:ex ? String(costOf(ex)) : '', placeholder:'Invested money covered', 'aria-label':'Invested money this covers', oninput: () => { S.touched = true; line(); } });
+  const costBox = h('div'), stopBox = h('label', { class:'chk' }, h('input', { type:'checkbox', checked:true, onchange: e => { S.stop = e.target.checked; } }), h('span', { text:'Stop future installments (they are kept, just cancelled)' }));
+  const seg = h('div', { class:'seg' }), line = () => {
+    const fx = S.full && !ex, a = numAny(amt.value), cs = fx ? remaining : numAny(cost.value);
+    if (!(a > 0) || !(cs >= 0) || (!fx && String(cost.value).trim() === '')) { live.className = 'colive'; live.textContent = 'Type what you got back to see the result.'; return; }
+    const pl = r2(a - cs); live.className = 'colive ' + plCls(pl).replace('plv ', '');
+    live.textContent = 'You put in ' + moneyX(cs) + '. You got back ' + moneyX(a) + ': ' + plWord(pl, cs) + '.';
+  };
+  const draw = () => {
+    seg.replaceChildren(...[[true, 'Everything'], [false, 'Part of it']].map(([f, l]) => h('button', { class:S.full === f ? 'sel' : '', 'aria-pressed':String(S.full === f), text:l, disabled:!!ex, onclick: () => { S.full = f; if (!f && !S.touched) cost.value = def(); draw(); line(); } })));
+    costBox.replaceChildren(...(S.full && !ex ? [h('div', { class:'muted', style:'margin-top:8px', text:'All ' + fmt(remaining) + ' you still have invested counts as returned, and the investment is closed.' }), hasRows && !ex ? stopBox : null].filter(Boolean)
+      : [lab('How much of your invested money does this cover? (EGP)'), cost, h('div', { class:'muted', style:'margin-top:4px', text:'You still have ' + fmt(remaining) + ' invested. Edit this if you know the real share.' })]));
+  };
+  const go = () => {
+    const o = { inv:v.id, amt:amt.value, cost:cost.value, full:S.full, acct:acct.value, date:date.value, note:note.value, stop:S.stop };
+    if (ex) { const r = editCashOut(data, ex.id, o); if (r.err) return err.textContent = r.err; save(); txClose(); renderInvest(); toastUndo('Saved', () => { undoEditCashOut(data, r.u); save(); renderInvest(); }); return; }
+    const r = cashOut(data, o); if (r.err) return err.textContent = r.err; save(); invUi.open = v.id; txClose(); renderInvest(); toastUndo('Cash out saved', () => { undoCashOut(data, r.u); save(); renderInvest(); }); setTimeout(milestoneCheck, 700);
+  };
+  let armed = false, t = 0; const del = ex ? h('button', { class:'danger', style:'width:100%;min-height:48px;margin-top:8px', text:'Delete', onclick: () => { if (!armed) { armed = true; del.textContent = 'Tap again to delete'; clearTimeout(t); t = setTimeout(() => { armed = false; del.textContent = 'Delete'; }, 4000); return; }
+    const u = deleteCashOut(data, ex.id); save(); txClose(); renderInvest(); toastUndo('Deleted', () => { undoDeleteCashOut(data, u); save(); renderInvest(); }); } }) : null;
+  box.append(...[h('h2', { class:'sheet-h', text:(ex ? 'Edit cash out' : 'Cash out') + ' \u00b7 ' + v.name }),
+    ex ? null : seg, lab('How much money did you get back? (EGP)'), amt, lab('Date'), date, lab('It landed in'), acct, costBox, live, lab('Note'), note, err,
+    h('div', { class:'sheet-f' }, h('button', { class:'main', style:'width:100%;min-height:48px', text:ex ? 'Save' : 'Save cash out', onclick:go }), h('button', { style:'width:100%;min-height:48px;margin-top:8px', text:'Cancel', onclick:txClose }), del)].filter(Boolean));
+  if (ex) box.insertBefore(h('div', { class:'muted', text:ex.full ? 'This was a full exit.' : 'Partial cash out.' }), box.children[1]);
+  draw(); line();
+}
 function holdingCard(v) {
   const open = invUi.open === v.id, st = planStats(v), inv = investedOf(data, v.id), t = today();
   const card = h('div', { class:'card flat hold' });
   card.append(h('button', { class:'hhead', 'aria-expanded':String(open), 'aria-label':v.name + ', invested ' + fmt(inv) + '. Tap to ' + (open ? 'hide' : 'show') + ' details', onclick: () => { invUi.open = open ? null : v.id; invUi.msg = ''; renderInvest(); } },
     h('span', { class:'tile sm', style:'--h:' + typeHue(v.type) }, icon('trend', 18)),
-    h('span', { class:'hmid' }, h('span', { class:'t', text:v.name }), h('span', { class:'s' }, h('span', { class:'chipt', text:v.type }), data.accounts.length > 1 ? ' ' + acctOf(v.acct).name : '')),
+    h('span', { class:'hmid' }, h('span', { class:'t', text:v.name }), h('span', { class:'s' }, h('span', { class:'chipt', text:v.type }), data.accounts.length > 1 ? ' ' + acctOf(v.acct).name : '', v.closed ? h('span', { class:'chipt closed', text:'Closed on ' + fullDay(v.closed) }) : null)),
     h('span', { class:'hnum' }, h('b', { text:fmt(inv) }), h('span', { class:'s', text:'invested' }))));
   if (!v.plan.length) card.append(h('div', { class:'muted', style:'margin:4px 0 0', text:'No plan. One-off contributions only.' }));
   else {
@@ -2248,23 +2336,27 @@ function holdingCard(v) {
       h('div', { class:'muted', style:'margin-top:4px', text:st.doneN + ' of ' + st.allN + ' installments · invested ' + fmt(st.doneAmt) + ' of ' + fmt(st.allAmt) + (st.before > 0 ? ' (incl. before MIZaneya)' : ' committed') }));
     else card.append(h('div', { class:'muted', style:'margin-top:2px', text:st.doneN + ' paid · repeats monthly until you stop' + (st.before > 0 ? ' · invested ' + fmt(st.doneAmt) : '') }));
   }
+  const wd = withdrawnOf(data, v.id), rl = realisedOf(data, v.id);
+  if (wd > 0) card.append(h('div', { class:'hstats' }, h('span', {}, 'Invested ', h('b', { text:fmt(inv) })), h('span', {}, 'Withdrawn ', h('b', { text:fmt(wd) })), h('span', {}, 'Realised ', h('b', { class:plCls(rl), text:plSign(rl) }))));
   card.append(h('div', { class:'hact' },
     h('button', { text:'Add contribution', onclick: () => { invUi.contrib = { kind:'in', inv:v.id, acct:v.acct, amt:'', date:today(), units:'' }; invUi.form = null; renderInvest(); window.scrollTo(0, 0); } }),
-    h('button', { text:'Withdraw', onclick: () => { invUi.contrib = { kind:'out', inv:v.id, acct:v.acct, amt:'', date:today(), units:'' }; invUi.form = null; renderInvest(); window.scrollTo(0, 0); } }),
+    h('button', { text:'Withdraw / cash out', onclick: () => coOpen(v.id) }),
     h('button', { text:'Edit plan', onclick: () => { invUi.form = formForInvest(v); invUi.contrib = null; renderInvest(); window.scrollTo(0, 0); } })));
   if (!open) return card;
   card.append(h('div', { class:'sep' }), h('div', { class:'field-l', text:'Contributions' }));
   const hist = data.contribs.filter(c => c.inv === v.id).sort((a, b) => b.date.localeCompare(a.date) || (b.ts || 0) - (a.ts || 0));
   if (!hist.length && !st.before) card.append(h('div', { class:'muted', text:'Nothing put in yet.' }));
-  hist.slice(0, 10).forEach(c => card.append(h('div', { class:'act' }, h('div', { style:'flex:1;min-width:0' }, h('div', { text:(c.kind === 'out' ? 'Withdrawal' : c.planItem ? 'Installment' : 'Contribution') + (c.units ? ' · ' + c.units + ' units' : '') }),
-    h('div', { class:'muted', text:fullDay(c.date) + (data.accounts.length > 1 ? ' · ' + acctOf(c.acct).name : '') })), h('b', { style:'color:' + (c.kind === 'out' ? 'var(--good)' : 'inherit'), text:(c.kind === 'out' ? '-' : '+') + fmt(c.amt) }))));
+  hist.slice(0, 10).forEach(c => { const out = c.kind === 'out', pl = out ? r2(c.amt - costOf(c)) : 0;
+    const row = h('div', { class:'act' }, h('div', { style:'flex:1;min-width:0' }, h('div', { text:out ? 'Cash out ' + fmt(c.amt) + ': ' + plWord(pl, costOf(c)) : (c.planItem ? 'Installment' : 'Contribution') + (c.units ? ' · ' + c.units + ' units' : '') }),
+      h('div', { class:'muted', text:fullDay(c.date) + (c.full ? ' \u00b7 full exit' : '') + (data.accounts.length > 1 ? ' · ' + acctOf(c.acct).name : '') })), h('b', { class:out ? plCls(pl) : '', text:(out ? '+' : '+') + fmt(c.amt) }));
+    card.append(out ? tapRow(row, 'Edit cash out ' + fmt(c.amt), () => coOpen(v.id, c.id)) : row); });
   if (hist.length > 10) card.append(h('div', { class:'muted', text:(hist.length - 10) + ' older entries not shown' }));
   if (st.before > 0) card.append(h('div', { class:'act' }, h('div', { style:'flex:1;min-width:0' }, h('div', { text:'Before MIZaneya' }), h('div', { class:'muted', text:'as of ' + (v.before.asOf ? fullDay(v.before.asOf) : 'start') })), h('b', { text:fmt(st.before) })));
   if (v.plan.length) {
     card.append(h('div', { class:'sep' }), h('div', { class:'field-l', text:'Schedule' }));
     v.plan.filter(x => x.paid).slice(-3).forEach(x => card.append(h('div', { class:'srow' }, h('span', { class:'tick done', style:'width:36px' }, h('i', { style:'width:24px;height:24px' }, icon('check', 14))),
       h('div', { class:'grow muted', text:'Paid ' + fullDay(x.paidDate || x.date) }), h('b', { text:fmt((data.contribs.find(c => c.id === x.contribId) || x).amt) }))));
-    const op = v.plan.filter(x => !x.paid);
+    const op = v.plan.filter(x => !x.paid && !x.cancelled);
     op.slice(0, 12).forEach(x => card.append(h('div', x.src === 'lump' ? { class:'lumpn', text:'Lump sum' } : { hidden:true }), h('div', { class:'srow' },
       h('input', { type:'date', value:x.date, 'aria-label':'Installment date', onchange: e => { if (!e.target.value) { e.target.value = x.date; return; } x.date = e.target.value; v.plan.sort((a, b) => a.date.localeCompare(b.date)); save(); renderInvest(); } }),
       h('input', { inputMode:'decimal', value:x.amt, 'aria-label':'Installment amount', onchange: e => { const a = numAny(e.target.value); if (!(a > 0)) { toast('Enter an amount above 0'); e.target.value = x.amt; return; } x.amt = a; save(); renderInvest(); } }),
@@ -2406,7 +2498,7 @@ function contribForm(c) {
   const kind = (k, l) => h('button', { class:c.kind === k ? 'sel' : '', 'aria-pressed':String(c.kind === k), text:l, onclick: () => { c.kind = k; renderInvest(); } });
   const invSel = h('select', { 'aria-label':'Investment', onchange: e => { c.inv = e.target.value; const v = data.investments.find(x => x.id === c.inv); if (v) c.acct = v.acct; renderInvest(); } },
     ...data.investments.map(v => h('option', { value:v.id, text:v.name, selected:v.id === c.inv })));
-  return h('div', { class:'card tint', id:'contribForm' }, secTitle(out ? 'Withdraw' : 'One-off contribution', 'swap'), h('div', { class:'seg' }, kind('in', 'Contribution'), kind('out', 'Withdrawal')),
+  return h('div', { class:'card tint', id:'contribForm' }, secTitle(out ? 'Withdraw' : 'One-off contribution', 'swap'), null,
     h('div', { class:'pf-l', text:'Investment' }), invSel,
     h('div', { class:'pf-l', text:out ? 'Money goes into' : 'Pay from' }), acctSelect(c.acct, v => { c.acct = v; }),
     h('div', { class:'pf-l', text:'Amount (EGP)' }), h('input', { inputMode:'decimal', value:c.amt, placeholder:'Amount', 'aria-label':'Amount', oninput: e => { c.amt = e.target.value; } }),
@@ -2535,7 +2627,7 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const whenWord = (date, t) => date === t ? 'today' : date === addDays(t, 1) ? 'tomorrow' : 'on ' + parse(date).toLocaleDateString('en-GB', { weekday:'long' });
 const incomeOf = (d, t) => d.streams.filter(s => s.type === 'monthly').reduce((a, s) => a + (amountOn(s, t || today()) || 0), 0);
 const dueItems = d => d.bills.map(b => ({ name:b.name, amt:b.varies ? 0 : b.amt, date:b.due, id:b.id }))
-  .concat((d.investments || []).flatMap(v => v.plan.filter(x => !x.paid).map(x => ({ name:'Installment for ' + v.name, amt:x.amt, date:x.date, id:x.id })))).sort((a, b) => a.date.localeCompare(b.date));
+  .concat((d.investments || []).flatMap(v => v.plan.filter(x => !x.paid && !x.cancelled).map(x => ({ name:'Installment for ' + v.name, amt:x.amt, date:x.date, id:x.id })))).sort((a, b) => a.date.localeCompare(b.date));
 
 function mascotFacts(d, t) {
   const p = periodFor(t, d.startDay), exp = inPeriod(d.expenses, p), by = id => sum(exp.filter(x => x.cat === id));
@@ -2661,7 +2753,7 @@ function projectBalances(d, t, horizon) {
   const out = (date, acct, amt, kind, label) => ev.push({ date:at(date), acct, amt, kind, label }); // amt > 0 leaves the account, amt < 0 arrives
   d.bills.forEach(b => { const amt = b.varies ? (b.lastAmt || 0) : b.amt; if (!(amt > 0)) return; const cur = { freq:b.freq, due:b.due, day:b.day };
     for (let i = 0; i < 800 && cur.due <= end; i++) { out(cur.due, b.acct, amt, 'bill', b.name); const n = nextDue(cur); if (!n) break; cur.due = n; } });
-  (d.investments || []).forEach(v => v.plan.forEach(x => { if (!x.paid && x.date <= end) out(x.date, v.acct, x.amt, 'installment', v.name + ' installment'); }));
+  (d.investments || []).forEach(v => v.plan.forEach(x => { if (!x.paid && !x.cancelled && x.date <= end) out(x.date, v.acct, x.amt, 'installment', v.name + ' installment'); }));
   d.events.forEach(e => { if (e.kind === 'cost' && !e.done && e.amt > 0) occurrencesOf(e, e.date, end).forEach(date => out(date, e.acct, e.amt, 'event', e.title)); });
   const excluded = [];
   d.streams.forEach(s => { if (s.type !== 'monthly' || !(s.amount > 0)) return; if (!(s.payDay >= 1)) { excluded.push(s.name); return; }
@@ -3805,6 +3897,53 @@ if (location.hash === '#test') {
     eq([tot0, bal0], [sum(hd.expenses), balanceOf(hd.accounts[0], hd)], 'hiding never changes totals or balances');
     const sd = mk11({ cats:defaults().cats }), sj = JS11(sd), want = { [c1]:false, [c2]:true }; applyCatFlags(sd, want); const sj2 = JS11(sd).replace(/,"active":false/g, ''); eq([catOn(sd.cats[0]), sj2.replace(/\s/g, '') === sj.replace(/\s/g, '')], [false, true], 'the setup step changes only the active flags');
     eq([!$('setup'), !$('confetti'), motionOk()], [true, true, false], 'category tiles trigger no sheet, burst or animation in the self-check');
+  }
+  { // Task 12: cash out with profit or loss
+    const T12 = today(), J12 = x => JSON.stringify(x), mkInv = (id, extra) => Object.assign({ id, name:'Fund ' + id, type:'Fund', acct:'a1', note:'', plan:[{ id:id + 'p1', date:addDays(T12, -40), amt:5000, paid:false }, { id:id + 'p2', date:addDays(T12, -10), amt:5000, paid:false }, { id:id + 'p3', date:addDays(T12, 5), amt:5000, paid:false }, { id:id + 'p4', date:addDays(T12, 35), amt:5000, paid:false }], rule:null, before:{ amt:0, asOf:'' }, instBefore:0, phases:[], lumps:[], phaseStart:'' }, extra || {});
+    const mkD = (n, extra) => { const dd = od({ investments:Array.from({ length:n || 1 }, (_, i) => mkInv(i ? 'w' : 'v', i ? {} : extra)), contribs:[], milestones:{ done:[], queued:[], lastMonth:'' } }, 20000); const v = dd.investments[0]; payInstallment(dd, v, v.plan[0], 5000, 'a1', addDays(T12, -40)); payInstallment(dd, v, v.plan[1], 5000, 'a1', addDays(T12, -10)); return dd; };
+    const d1 = mkD(), v1 = d1.investments[0], j0 = J12(d1), b0 = balanceOf(d1.accounts[0], d1), ex0 = J12([d1.expenses, d1.income]);
+    eq([investedOf(d1, 'v'), totalsX(d1)], [10000, { putIn:10000, cost:0, invested:10000, withdrawn:0, realised:0 }], 'before the exit: invested 10,000, nothing realised');
+    const soon0 = dueSoon(d1, T12).filter(x => x.type === 'inst').length, pend0 = pendingObligations(d1, T12, addDays(T12, 60), addDays(T12, -30));
+    const r1 = cashOut(d1, { inv:'v', amt:'12500', full:true, acct:'a1', date:T12, note:'', stop:true });
+    eq([r1.err, balanceOf(d1.accounts[0], d1) - b0, realisedOf(d1, 'v'), investedOf(d1, 'v'), v1.closed, v1.plan.filter(x => x.cancelled).length, d1.contribs[2].cost, d1.contribs[2].pl, d1.contribs[2].full], [undefined, 12500, 2500, 0, T12, 2, 10000, 2500, true], 'full exit with profit: account +12,500, realised +2,500, invested 0, closed, installments cancelled');
+    eq([J12([d1.expenses, d1.income]), totalsX(d1).invested, totalsX(d1).putIn, totalsX(d1).realised], [ex0, 0, 10000, 2500], 'the exit is not income or an expense: money in/out lists are unchanged');
+    eq([soon0 > 0, dueSoon(d1, T12).filter(x => x.type === 'inst').length, pendingObligations(d1, T12, addDays(T12, 60), addDays(T12, -30)) < pend0, committedByMonth(d1, T12, 3).reduce((t, r) => t + r.invest, 0), planStats(v1).openN, earliestOpen(v1)], [true, 0, true, 0, 0, null], 'a closed investment drops out of Due soon, obligations, the cashflow chart and next installment');
+    const pb = projectBalances(d1, T12, 90).accounts[0]; eq(pb.series.length >= 1 && pb.start === balanceOf(d1.accounts[0], d1), true, 'forecast starts from the real balance and never adds future withdrawals');
+    undoCashOut(d1, r1.u); eq(J12(d1), j0, 'undo of a full exit restores every byte');
+    // same money as a manual old-style out
+    const dm = mkD(); dm.contribs.push({ id:'m1', inv:'v', acct:'a1', amt:12500, date:T12, units:null, kind:'out', planItem:null, note:'', ts:1 }); eq(balanceOf(dm.accounts[0], dm) - b0, 12500, 'balance moves exactly like the older out entry');
+    // partial exit with a loss, and cost maths
+    const d2 = mkD(), v2 = d2.investments[0], j2 = J12(d2);
+    eq([validateCashOut(d2, { inv:'v', amt:'4000', cost:'', full:false, acct:'a1', date:T12 }) !== null, validateCashOut(d2, { inv:'v', amt:'4000', cost:'10001', full:false, acct:'a1', date:T12 }) !== null, validateCashOut(d2, { inv:'v', amt:'4000', cost:'0', full:false, acct:'a1', date:T12 }), validateCashOut(d2, { inv:'v', amt:'0', cost:'1', full:false, acct:'a1', date:T12 }) !== null, validateCashOut(d2, { inv:'v', amt:'5', cost:'1', full:false, acct:'a1', date:addDays(T12, 3) }) !== null], [true, true, null, true, true], 'cash out is validated: cost needed, not above what is invested, amount above 0, date at most a day ahead');
+    const r2x = cashOut(d2, { inv:'v', amt:'4000', cost:'5000', full:false, acct:'a1', date:T12, note:'half' });
+    eq([r2x.err, investedOf(d2, 'v'), realisedOf(d2), v2.closed, v2.plan.filter(x => x.cancelled).length, plWord(-1000, 5000), plWord(2500, 10000), plWord(0, 100)], [undefined, 5000, -1000, undefined, 0, 'loss -EGP 1,000 (-20%)', 'profit +EGP 2,500 (+25%)', 'no profit or loss'], 'partial exit with a loss: invested falls by the cost only, the investment stays open');
+    eq([milestonesDue(d2, T12).includes('first_profit'), costOf({ kind:'out', amt:70 }), costOf({ kind:'out', amt:70, cost:0 })], [false, 70, 0], 'a loss earns no milestone; older entries count cost = amount');
+    // edit, delete and undo
+    const jPart = J12(d2), er = editCashOut(d2, r2x.u.contribId, { amt:'6000', cost:'5000', date:T12, acct:'a1', note:'edited' }); eq([er.err, realisedOf(d2), d2.contribs[2].note], [undefined, 1000, 'edited'], 'editing a cash out updates profit and loss');
+    undoEditCashOut(d2, er.u); eq(J12(d2), jPart, 'undo of an edit is JSON-identical');
+    eq(editCashOut(d2, r2x.u.contribId, { amt:'6000', cost:'10001', date:T12, acct:'a1', note:'' }).err !== undefined, true, 'an edit cannot claim more cost than is invested');
+    const du = deleteCashOut(d2, r2x.u.contribId); eq([d2.contribs.length, J12(d2) === j2], [2, true], 'deleting returns to the state before'); undoDeleteCashOut(d2, du); eq(J12(d2), jPart, 'undo of a delete is JSON-identical');
+    const d3 = mkD(), j3 = J12(d3), r3 = cashOut(d3, { inv:'v', amt:'9000', full:true, acct:'a1', date:T12, stop:true }); eq([d3.investments[0].closed, realisedOf(d3)], [T12, -1000], 'a full exit with a loss closes it too');
+    const dd3 = deleteCashOut(d3, r3.u.contribId); eq([d3.investments[0].closed, d3.investments[0].plan.some(x => x.cancelled), J12(d3) === j3], [undefined, false, true], 'deleting a full exit reopens the investment and restores its installments'); undoDeleteCashOut(d3, dd3); eq(d3.investments[0].closed, T12, 'and undo closes it again');
+    // before amount, several investments, no double counting
+    const d4 = mkD(2, { before:{ amt:3000, asOf:'' } }); const w = d4.investments[1]; payInstallment(d4, w, w.plan[0], 5000, 'a1', addDays(T12, -5));
+    eq(totalsX(d4), { putIn:18000, cost:0, invested:18000, withdrawn:0, realised:0 }, 'the amount from before MIZaneya is part of the cost basis');
+    cashOut(d4, { inv:'v', amt:'14000', full:true, acct:'a1', date:T12, stop:false }); cashOut(d4, { inv:'w', amt:'1500', cost:'2000', full:false, acct:'a1', date:T12 });
+    const t4 = totalsX(d4); eq([investedOf(d4, 'v'), investedOf(d4, 'w'), t4.invested, t4.invested + t4.cost === t4.putIn, t4.withdrawn, t4.realised, d4.investments[0].plan.some(x => x.cancelled)], [0, 3000, 3000, true, 15500, 500, false], 'hero totals add up across investments: invested + cost taken out = put in');
+    // migration
+    const mo = migrate({ startDay:1, accent:'#0f9d8a', cats:defaults().cats, expenses:[], income:[], streams:[], investments:[mkInv('v')], contribs:[{ id:'k1', inv:'v', acct:'a1', amt:500, date:'2026-03-02', kind:'out' }, { id:'k2', inv:'v', acct:'a1', amt:100, date:'2026-03-01', kind:'in', cost:7 }] });
+    eq([mo.contribs[0].cost, mo.contribs[0].pl, mo.contribs[0].full, 'cost' in mo.contribs[1], J12(migrate(JSON.parse(J12(mo)))) === J12(mo)], [500, 0, false, false, true], 'old withdrawals become cost = amount, no profit; migration is idempotent');
+    // milestone: a profit fires it once, quietly respected
+    const dp = mkD(); cashOut(dp, { inv:'v', amt:'12000', cost:'10000', full:false, acct:'a1', date:T12 }); eq([milestonesDue(dp, T12).includes('first_profit'), milestoneStep(dp, T12, true), dp.milestones.done.includes('first_profit')], [true, null, true], 'a profitable cash out is a one-time milestone and quiet mode makes no fuss');
+    // the sheet and the cards
+    const sv12 = data; try { data = d1; coOpen('v'); const sh = $('txsheet'), ins = sh.querySelectorAll('input'); ins[0].value = '12500'; ins[0].dispatchEvent(new Event('input')); const live = sh.querySelector('.colive');
+      eq([!!sh, /Part of it/.test(sh.textContent), /Everything/.test(sh.textContent)], [true, true, true], 'the cash out sheet offers everything or part of it');
+      const cin = sh.querySelectorAll('input')[2]; eq(cin.value, '10000', 'the cost defaults to the smaller of received and still invested'); cin.value = '10000'; cin.dispatchEvent(new Event('input')); eq(/profit \+EGP 2,500 \(\+25%\)/.test(live.textContent) && live.className.includes('pos'), true, 'live line shows profit with its percentage'); cin.value = '13000'; cin.dispatchEvent(new Event('input')); eq(/loss -EGP 500/.test(live.textContent) && live.className.includes('neg'), true, 'live line shows a loss without scolding');
+      eq(/broke|poor|debt|overdue|negative|bankrupt|loser|lazy/i.test(live.textContent), false, 'loss wording is neutral'); eq(/null|undefined/.test(sh.textContent), false, 'the new cash out sheet shows no stray null'); txClose();
+      cashOut(d1, { inv:'v', amt:'100', cost:'0', full:false, acct:'a1', date:T12 }); coOpen('v', d1.contribs[d1.contribs.length - 1].id); eq([/Edit cash out/.test($('txsheet').textContent), /null|undefined/.test($('txsheet').textContent), !![...$('txsheet').querySelectorAll('button')].find(b => b.textContent === 'Delete')], [true, false, true], 'the edit sheet has a Delete button and no stray null'); txClose(); d1.contribs.pop();
+      cashOut(d1, { inv:'v', amt:'12500', full:true, acct:'a1', date:T12, stop:true }); renderInvest(); const iv = $('invest').textContent; eq([/Realised profit\/loss \+EGP 2,500/.test(iv), /Closed on/.test(iv), /Total put in EGP 10,000/.test(iv)], [true, true, true], 'the Invest tab shows realised profit, total put in and a Closed badge');
+    } finally { txClose(); data = sv12; renderInvest(); }
+    eq([!$('txsheet'), motionOk()], [true, false], 'the cash out tests leave no sheet and trigger no animation');
   }
   console.log('self-check finished (no assertion errors above = pass)');
 }
