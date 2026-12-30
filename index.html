@@ -267,6 +267,12 @@ details.card ol { padding-left:20px; margin:8px 0; } details.card li { margin-bo
 .warnchart .wc-grid { stroke:var(--line); stroke-width:1; } .warnchart .wc-zero { stroke:var(--text); stroke-width:1; opacity:.55; } .warnchart .wc-thr { stroke:var(--warn); stroke-width:1.2; stroke-dasharray:4 3; }
 .warnchart .wc-line { fill:none; stroke:var(--accent); stroke-width:2; stroke-linejoin:round; } .warnchart .wc-bad { stroke:var(--bad); stroke-width:3; } .warnchart .wc-shade { fill:var(--bad); opacity:.2; } .warnchart .wc-today { stroke:var(--text); stroke-width:1.5; stroke-dasharray:3 3; }
 .chartsvg .wflag { fill:var(--bad); }
+#txsheet { position:fixed; inset:0; z-index:30; background:rgba(5,12,11,.55); overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch; padding:calc(12px + env(safe-area-inset-top)) 12px 0; }
+#txsheet .sheet { max-width:520px; margin:6vh auto 0; background:var(--surface); color:var(--text); border-radius:22px 22px 0 0; padding:18px 16px 0; min-height:60vh; box-shadow:var(--shadow); }
+#txsheet .sheet input, #txsheet .sheet select { width:100%; } #txsheet .tx-l { font-size:13px; font-weight:700; opacity:.7; margin:10px 0 4px; }
+#txsheet .txrow { display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid var(--line); } #txsheet .txrow b { text-align:right; overflow-wrap:anywhere; }
+.txfee { display:flex; align-items:center; gap:6px 12px; flex-wrap:wrap; margin:10px 0 0; } .txfee .muted { font-size:14px; } .txfee .achip[aria-pressed=true] { background:var(--accent-soft); box-shadow:0 0 0 2px var(--accent); font-weight:700; }
+button.danger.armed { background:var(--bad); color:#fff; }
 #inboxsheet { position:fixed; inset:0; z-index:8; background:rgba(5,12,11,.55); overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch; padding:calc(12px + env(safe-area-inset-top)) 12px 0; }
 #inboxsheet .sheet { max-width:520px; margin:0 auto; background:var(--surface); color:var(--text); border-radius:22px 22px 0 0; padding:18px 16px 0; min-height:calc(100vh - 24px - env(safe-area-inset-top)); box-shadow:var(--shadow); }
 .sheet-h { font-size:20px; font-weight:800; margin-bottom:8px; } .sheet-f { position:sticky; bottom:0; background:var(--surface); padding:12px 0 calc(14px + env(safe-area-inset-bottom)); margin-top:10px; }
@@ -1022,10 +1028,9 @@ function renderAdd() {
   const r = $('recent'); r.replaceChildren();
   const last = data.expenses.filter(x => !x.auto).sort((a, b) => b.date.localeCompare(a.date) || (b.ts || 0) - (a.ts || 0)).slice(0, 5);
   if (!last.length) r.append(h('div', { class:'empty-mini', text:'Nothing logged yet. Your last 5 expenses will show here.' }));
-  last.forEach(x => { const c = catOf(x.cat); r.append(h('div', { class:'rrow' }, tile(c, true),
+  last.forEach(x => { const c = catOf(x.cat); r.append(tapRow(h('div', { class:'rrow' }, tile(c, true),
     h('div', { class:'mid' }, h('div', { style:'font-weight:600', text:c.name }), h('div', { class:'muted', style:'white-space:normal', text:(x.note ? x.note + ' · ' : '') + dayName(x.date) + (data.accounts.length > 1 ? ' · ' + acctOf(x.acct).name : '') + (x.fee > 0 ? ' · incl. ' + moneyX(x.fee) + ' fee' : '') })),
-    h('b', { text:fmt(x.amt) }),
-    h('button', { class:'icon-btn', title:'Delete', 'aria-label':'Delete expense', onclick: () => { data.expenses = data.expenses.filter(e => e.id !== x.id); save(); renderAdd(); } }, icon('x', 18)))); });
+    h('b', { text:fmt(x.amt) })), 'Edit ' + c.name + ' ' + fmt(x.amt), () => txOpen('exp', x.id))); }); // delete lives in the edit sheet (confirm and undo)
 }
 function addExpense() {
   const amt = parseFloat($('amount').value.replace(',', '.'));
@@ -1200,6 +1205,86 @@ function makeTransfer(d, o) {
   d.transfers.push(t); return t;
 }
 const removeTransfer = (d, id) => { d.transfers = d.transfers.filter(x => x.id !== id); d.expenses = d.expenses.filter(x => x.transferId !== id); };
+
+// ---------- editing and deleting transactions: pure logic (the sheet below only collects the fields). Every change returns what its undo needs ----------
+const isDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && iso(parse(s)) === s;
+const copyOf = x => JSON.parse(JSON.stringify(x));
+// Tags found on expenses: billId (+due) from ticking a bill, eventId from ticking a cost event, auto + transferId for an InstaPay fee of a transfer. importId (Shortcuts inbox) is a plain, editable expense.
+const expEditable = x => !x.auto && !x.billId && !x.eventId;
+const expLinkNote = x => x.auto ? 'This is the automatic InstaPay fee of a transfer. Edit or delete that transfer instead.' : x.billId ? 'Created from ' + (x.note || 'a bill') + '. Undo it from Plan or Invest.' : x.eventId ? 'Created from ' + (x.note || 'an event') + '. Undo it from Plan or Invest.' : '';
+const keepFee = (amount, prevAmt, prevFee, d) => prevFee > 0 && r2(prevAmt) === r2(amount) ? prevFee : feeFor(amount, d.fee); // an untouched amount keeps its stored fee even if the rule changed since
+function editExpense(d, id, o) {
+  const i = d.expenses.findIndex(x => x.id === id), x = d.expenses[i]; if (!x) return { err:'That expense no longer exists.' };
+  if (!expEditable(x)) return { err:'This expense is linked and cannot be edited here.' };
+  if (!(o.amount > 0)) return { err:'Enter an amount above 0.' }; if (!isDate(o.date)) return { err:'Pick a valid date.' };
+  if (!d.cats.some(c => c.id === o.cat)) return { err:'Pick a category.' }; if (!d.accounts.some(a => a.id === o.acct)) return { err:'Pick an account.' };
+  const prev = copyOf(x), fee = o.withFee ? keepFee(o.amount, x.fee > 0 ? x.amt - x.fee : x.amt, x.fee, d) : 0;
+  Object.assign(x, { amt:fee > 0 ? r2(o.amount + fee) : o.amount, cat:o.cat, acct:o.acct, date:o.date, note:o.note || '' }); if (fee > 0) x.fee = fee; else delete x.fee;
+  return { u:{ id, prev } };
+}
+const undoEditExpense = (d, u) => { const i = d.expenses.findIndex(x => x.id === u.id); if (i >= 0) d.expenses[i] = u.prev; };
+function deleteExpense(d, id) { const i = d.expenses.findIndex(x => x.id === id); if (i < 0 || !expEditable(d.expenses[i])) return null; return { i, rec:d.expenses.splice(i, 1)[0] }; }
+const undoDeleteExpense = (d, u) => d.expenses.splice(Math.min(u.i, d.expenses.length), 0, u.rec);
+const linkedFee = (d, id) => d.expenses.findIndex(x => x.transferId === id && x.auto);
+function editTransfer(d, id, o) {
+  const ti = d.transfers.findIndex(x => x.id === id), t = d.transfers[ti]; if (!t) return { err:'That transfer no longer exists.' };
+  if (!(o.amount > 0)) return { err:'Enter an amount above 0.' }; if (!isDate(o.date)) return { err:'Pick a valid date.' };
+  if (!d.accounts.some(a => a.id === o.from) || !d.accounts.some(a => a.id === o.to)) return { err:'Pick both accounts.' }; if (o.from === o.to) return { err:'Pick two different accounts.' };
+  const ei = linkedFee(d, id), e = ei >= 0 ? d.expenses[ei] : null, u = { id, t:copyOf(t), ei, e:e ? copyOf(e) : null };
+  const fee = o.withFee ? keepFee(o.amount, t.amt, t.fee, d) : 0;
+  Object.assign(t, { from:o.from, to:o.to, amt:o.amount, date:o.date }); if (fee > 0) t.fee = fee; else delete t.fee;
+  if (fee > 0) { if (e) Object.assign(e, { amt:fee, acct:o.from, date:o.date }); else d.expenses.push({ id:uid(), amt:fee, cat:otherCatId(d), acct:o.from, date:o.date, note:'InstaPay fee', transferId:id, auto:true, ts:Date.now() }); }
+  else if (e) d.expenses.splice(ei, 1);
+  return { u };
+}
+function undoEditTransfer(d, u) {
+  const ti = d.transfers.findIndex(x => x.id === u.id); if (ti >= 0) d.transfers[ti] = u.t;
+  d.expenses = d.expenses.filter(x => !(x.transferId === u.id && x.auto)); if (u.e) d.expenses.splice(Math.min(u.ei, d.expenses.length), 0, u.e);
+}
+function deleteTransfer(d, id) { const ti = d.transfers.findIndex(x => x.id === id); if (ti < 0) return null; const ei = linkedFee(d, id); const u = { ti, t:d.transfers[ti], ei, e:ei >= 0 ? d.expenses[ei] : null }; removeTransfer(d, id); return u; }
+function undoDeleteTransfer(d, u) { d.transfers.splice(Math.min(u.ti, d.transfers.length), 0, u.t); if (u.e) d.expenses.splice(Math.min(u.ei, d.expenses.length), 0, u.e); }
+
+// ---------- the edit sheet (expense, transfer, or a read-only view for linked records and income) ----------
+function tapRow(el, label, fn) { el.setAttribute('role', 'button'); el.tabIndex = 0; el.setAttribute('aria-label', label); el.style.cursor = 'pointer'; el.addEventListener('click', fn);
+  el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } }); return el; }
+function txClose() { const s = $('txsheet'); if (s) s.remove(); }
+function txOpen(kind, id) {
+  txClose(); const x = kind === 'exp' ? data.expenses.find(k => k.id === id) : kind === 'tr' ? data.transfers.find(k => k.id === id) : data.income.find(k => k.id === id); if (!x) return;
+  const sheet = h('div', { id:'txsheet', role:'dialog', 'aria-modal':'true', 'aria-label':'Edit transaction' }), box = h('div', { class:'sheet' }); sheet.append(box); sheet.addEventListener('click', e => { if (e.target === sheet) txClose(); });
+  document.body.append(sheet); bubbleHide(true);
+  const lab = t => h('div', { class:'tx-l', text:t }), err = h('div', { class:'neg', style:'font-weight:600;margin:8px 0' }), foot = h('div', { class:'sheet-f' });
+  const row = (a, b) => h('div', { class:'txrow' }, h('span', { class:'muted', text:a }), h('b', { text:b }));
+  const readOnly = note => { box.append(h('h2', { class:'sheet-h', text:kind === 'inc' ? 'Income' : 'Expense' }), h('div', { style:'font-size:26px;font-weight:800;margin-bottom:8px', text:fmt(x.amt) }));
+    if (kind === 'exp') box.append(row('Category', catOf(x.cat).name)); box.append(row('Account', acctOf(x.acct).name), row('Date', fullDay(x.date)), x.note ? row('Note', x.note) : null, h('div', { class:'hint', style:'margin-top:12px', text:note }));
+    foot.append(h('button', { class:'main', style:'width:100%;min-height:48px', text:'Close', onclick:txClose })); box.append(foot); };
+  if (kind === 'inc') { const st = data.streams.find(s => s.id === x.stream); return readOnly(x.eventId || x.owedId || x.bonusId ? 'Created from Plan. Undo it from Plan.' : 'Income' + (st ? ' from ' + st.name : '') + '. Manage income in Settings.'); }
+  if (kind === 'exp' && !expEditable(x)) return readOnly(expLinkNote(x));
+  // an editable expense or transfer
+  const isT = kind === 'tr', hadFee = x.fee > 0, base = isT ? x.amt : (hadFee ? r2(x.amt - x.fee) : x.amt), showFee = data.fee.on || hadFee; let withFee = hadFee;
+  const amt = h('input', { inputMode:'decimal', value:String(base), 'aria-label':'Amount', onkeydown: e => { if (e.key === 'Enter') doSave(); } }), date = h('input', { type:'date', value:x.date, 'aria-label':'Date' });
+  const from = acctSelect(isT ? x.from : x.acct, () => line()), to = isT ? acctSelect(x.to, () => line()) : null;
+  const cat = isT ? null : h('select', { 'aria-label':'Category' }, ...data.cats.map(c => h('option', { value:c.id, text:c.name, selected:c.id === x.cat }))), note = isT ? null : h('input', { value:x.note || '', 'aria-label':'Note' });
+  const fl = h('span', { class:'muted' });
+  const line = () => { const a = parseFloat(amt.value.replace(',', '.')); if (!withFee) { fl.textContent = 'Adds ' + feeTxtRule(); return; } if (!(a > 0)) { fl.textContent = 'Type an amount to see the fee'; return; }
+    const f = keepFee(a, base, x.fee, data); fl.textContent = isT ? moneyX(a) + ' + ' + moneyX(f) + ' fee: ' + moneyX(r2(a + f)) + ' leaves ' + acctOf(from.value).name + ', ' + moneyX(a) + ' arrives in ' + acctOf(to.value).name : moneyX(a) + ' + ' + moneyX(f) + ' fee = ' + moneyX(r2(a + f)); };
+  amt.addEventListener('input', line); line();
+  const persist = () => { save(); viewsRefresh(); };
+  const doSave = () => {
+    const o = { amount:parseFloat(amt.value.replace(',', '.')), date:date.value, withFee:showFee && withFee };
+    const r = isT ? editTransfer(data, id, Object.assign(o, { from:from.value, to:to.value })) : editExpense(data, id, Object.assign(o, { cat:cat.value, acct:from.value, note:note.value.trim() }));
+    if (r.err) return err.textContent = r.err;
+    txClose(); persist(); toastUndo('Saved', () => { (isT ? undoEditTransfer : undoEditExpense)(data, r.u); persist(); });
+  };
+  let armed = 0, armT = null;
+  const del = h('button', { class:'danger', style:'width:100%;min-height:48px;margin-top:8px', text:'Delete', onclick: () => {
+    if (!armed) { armed = 1; del.textContent = 'Tap again to delete'; del.classList.add('armed'); clearTimeout(armT); armT = setTimeout(() => { armed = 0; del.textContent = 'Delete'; del.classList.remove('armed'); }, 4000); return; }
+    const u = isT ? deleteTransfer(data, id) : deleteExpense(data, id); if (!u) return; txClose(); persist(); toastUndo('Deleted', () => { (isT ? undoDeleteTransfer : undoDeleteExpense)(data, u); persist(); }); } });
+  box.append(h('h2', { class:'sheet-h', text:isT ? 'Edit transfer' : 'Edit expense' }), lab(isT ? 'Amount sent (EGP, without fee)' : 'Amount (EGP, without fee)'), amt);
+  if (isT) box.append(lab('From'), from, lab('To'), to); else { box.append(lab('Category'), cat); if (data.accounts.length > 1) box.append(lab('Account'), from); }
+  box.append(lab('Date'), date); if (!isT) box.append(lab('Note'), note);
+  if (showFee) box.append(h('div', { class:'txfee' }, h('button', { class:'achip', 'aria-pressed':String(withFee), onclick: e => { withFee = !withFee; e.currentTarget.setAttribute('aria-pressed', String(withFee)); line(); } }, 'InstaPay fee'), fl));
+  box.append(err); foot.append(h('button', { class:'main', style:'width:100%;min-height:48px', text:'Save', onclick:doSave }), h('button', { style:'width:100%;margin-top:8px', text:'Cancel', onclick:txClose }), del); box.append(foot);
+}
 function transferForm() {
   let withFee = false; const line = () => { const l = $('tfline'); if (!l) return; const a = parseFloat(amt.value.replace(',', '.'));
     if (!withFee) l.textContent = 'Adds ' + feeTxtRule(); else if (!(a > 0)) l.textContent = 'Type an amount to see the fee'; else { const f = feeFor(a, data.fee);
@@ -1230,17 +1315,18 @@ function accountPanel(a, p) {
     h('div', { class:'muted', text:'Spent on this account this period' }), h('div', { class:'big-n', style:'font-size:26px;font-weight:800;margin-bottom:10px', text:fmt(sum(per)) }));
   data.cats.map(c => ({ c, v:sum(per.filter(x => x.cat === c.id)) })).filter(x => x.v > 0).sort((a, b) => b.v - a.v)
     .forEach(x => card.append(h('div', { class:'act' }, tile(x.c, true), h('span', { style:'flex:1', text:x.c.name }), h('b', { text:fmt(x.v) }))));
-  const items = mine.filter(x => !x.auto).map(x => ({ d:x.date, t:x.ts || 0, label:catOf(x.cat).name + (x.note ? ' · ' + x.note : ''), v:-x.amt })) // an automatic fee shows on its transfer row instead
-    .concat(data.income.filter(x => x.acct === a.id).map(x => ({ d:x.date, t:x.ts || 0, label:'Income', v:x.amt })))
-    .concat(data.transfers.filter(x => x.to === a.id).map(x => ({ d:x.date, t:x.ts || 0, label:'Transfer from ' + acctOf(x.from).name, v:x.amt })))
-    .concat(data.transfers.filter(x => x.from === a.id).map(x => ({ d:x.date, t:x.ts || 0, label:'Transfer to ' + acctOf(x.to).name, v:-(x.amt + (x.fee || 0)), fee:x.fee })))
+  const items = mine.filter(x => !x.auto).map(x => ({ d:x.date, t:x.ts || 0, label:catOf(x.cat).name + (x.note ? ' · ' + x.note : ''), v:-x.amt, tap:['exp', x.id] })) // an automatic fee shows on its transfer row instead
+    .concat(data.income.filter(x => x.acct === a.id).map(x => ({ d:x.date, t:x.ts || 0, label:'Income', v:x.amt, tap:['inc', x.id] })))
+    .concat(data.transfers.filter(x => x.to === a.id).map(x => ({ d:x.date, t:x.ts || 0, label:'Transfer from ' + acctOf(x.from).name, v:x.amt, tap:['tr', x.id] })))
+    .concat(data.transfers.filter(x => x.from === a.id).map(x => ({ d:x.date, t:x.ts || 0, label:'Transfer to ' + acctOf(x.to).name, v:-(x.amt + (x.fee || 0)), fee:x.fee, tap:['tr', x.id] })))
     .concat(data.adjustments.filter(x => x.acct === a.id).map(x => ({ d:x.date, t:x.ts || 0, label:'Balance adjustment', v:cr ? -x.delta : x.delta })))
     .concat(data.contribs.filter(x => x.acct === a.id).map(x => { const v = data.investments.find(i => i.id === x.inv); return { d:x.date, t:x.ts || 0, label:(x.kind === 'out' ? 'Withdrawn from ' : 'Invested in ') + (v ? v.name : 'a deleted investment'), v:x.kind === 'out' ? x.amt : -x.amt }; }))
     .sort((x, y) => y.d.localeCompare(x.d) || y.t - x.t).slice(0, 8);
   card.append(h('div', { class:'sep' }), h('div', { class:'field-l', text:'Recent activity' }));
   if (!items.length) card.append(h('div', { class:'muted', text:'Nothing yet on this account.' }));
-  items.forEach(x => card.append(h('div', { class:'act' }, h('div', { style:'flex:1;min-width:0' }, h('div', { style:'overflow:hidden;text-overflow:ellipsis;white-space:nowrap', text:x.label }), h('div', { class:'muted', text:dayName(x.d) + (x.fee > 0 ? ' · incl. ' + moneyX(x.fee) + ' fee' : '') })),
-    h('b', { style:'color:' + (x.v < 0 ? 'inherit' : 'var(--good)'), text:(x.v < 0 ? '-' : '+') + fmt(Math.abs(x.v)) }))));
+  items.forEach(x => { const rw = h('div', { class:'act' }, h('div', { style:'flex:1;min-width:0' }, h('div', { style:'overflow:hidden;text-overflow:ellipsis;white-space:nowrap', text:x.label }), h('div', { class:'muted', text:dayName(x.d) + (x.fee > 0 ? ' · incl. ' + moneyX(x.fee) + ' fee' : '') })),
+    h('b', { style:'color:' + (x.v < 0 ? 'inherit' : 'var(--good)'), text:(x.v < 0 ? '-' : '+') + fmt(Math.abs(x.v)) }));
+    card.append(x.tap ? tapRow(rw, 'Edit ' + x.label + ' EGP ' + Math.abs(x.v).toLocaleString('en-US'), () => txOpen(x.tap[0], x.tap[1])) : rw); });
   if (ui.mode === 'adjust') {
     const inp = h('input', { inputMode:'decimal', placeholder:cr ? 'Amount you owe right now' : 'Real balance right now', 'aria-label':'Real value' });
     card.append(h('div', { class:'sep' }), h('div', { class:'field-l', text:cr ? 'Type what you really owe now. The app records the difference.' : 'Type the real balance now. The app records the difference.' }), inp,
@@ -1920,8 +2006,8 @@ function calPanel(date, r) {
   r.installs.forEach(x => add(x.done ? doneRow(x.inv.name, h('span', {}, h('span', { class:'chipt', text:'Invest' }), ' Invested'), x.amt) : planRow({ type:'inst', obj:x.item, inv:x.inv, date:x.date }, true)));
   if (r.spent.length) {
     card.append(h('div', { class:'grp', text:'Spent · ' + fmt(r.spentTotal) }));
-    r.spent.forEach(x => { n++; card.append(h('div', { class:'act' }, tile(catOf(x.cat), true), h('div', { style:'flex:1;min-width:0' }, h('div', { style:'overflow:hidden;text-overflow:ellipsis;white-space:nowrap', text:x.note || catOf(x.cat).name }),
-      h('div', { class:'muted', text:catOf(x.cat).name + (data.accounts.length > 1 ? ' · ' + acctOf(x.acct).name : '') + (x.fee > 0 ? ' · incl. ' + moneyX(x.fee) + ' fee' : '') })), h('b', { text:fmt(x.amt) }))); });
+    r.spent.forEach(x => { n++; const rw = h('div', { class:'act' }, tile(catOf(x.cat), true), h('div', { style:'flex:1;min-width:0' }, h('div', { style:'overflow:hidden;text-overflow:ellipsis;white-space:nowrap', text:x.note || catOf(x.cat).name }),
+      h('div', { class:'muted', text:catOf(x.cat).name + (data.accounts.length > 1 ? ' · ' + acctOf(x.acct).name : '') + (x.fee > 0 ? ' · incl. ' + moneyX(x.fee) + ' fee' : '') })), h('b', { text:fmt(x.amt) })); card.append(x.auto ? rw : tapRow(rw, 'Edit ' + catOf(x.cat).name + ' ' + fmt(x.amt), () => txOpen('exp', x.id))); }); // a transfer's automatic fee is edited through its transfer
   }
   if (!n) card.append(h('div', { class:'muted', text:date < t ? 'Nothing recorded for this day.' : 'Nothing planned for this day.' }));
   return card;
@@ -2743,7 +2829,7 @@ function tourGo(i) {
 function tourOffer() { if (BA.tour || BA.bubble || data.mascot.tourDone) return;
   bubbleShow({ kind:'offer', tour:true, text:'Good day. I am Baron Penny, your assistant. Shall I show you around?', mood:'happy', buttons:[{ label:'Skip', fn:tourEnd }, { label:'Take the tour', go:true, fn:tourStart }] }); }
 
-function formOpen() { return document.querySelector('#planForm, #invForm, #contribForm, #inboxsheet'); }
+function formOpen() { return document.querySelector('#planForm, #invForm, #contribForm, #inboxsheet, #txsheet'); }
 function baronAuto() { // overdraft warning first (any tab), else the weekly reading or the one daily bubble (Month, Plan, Invest)
   const t = today(), sec = document.querySelector('section.on'), ae = document.activeElement, typing = ae && sec && sec.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && !(ae.id === 'amount' && !ae.value);
   if (BA.autoDone || BA.tour || BA.bubble || data.mascot.quiet || !data.mascot.tourDone || document.hidden || formOpen() || typing) return;
@@ -3358,6 +3444,41 @@ if (location.hash === '#test') {
   const dsv = data; try { data = T1; renderAdd(); const rc = $('recent').querySelectorAll('.rrow').length; eq(rc, 1, 'Recent lists only the expense the user logged'); } finally { data = dsv; renderAdd(); }
   const mm = migrate({ cats:defaults().cats, expenses:[{ id:'x', amt:8, cat:'c8', date:'2026-06-01', auto:true, transferId:'nope' }, { id:'y', amt:8, cat:'c8', date:'2026-06-01', auto:'yes' }, { id:'ok', amt:8, cat:'c8', date:'2026-06-01', auto:true, transferId:'t' }], income:[], streams:[], startDay:1, transfers:[{ id:'t', from:'a1', to:'a1', amt:100, fee:8, date:'2026-06-01' }, { id:'u', from:'a1', to:'a1', amt:100, fee:'bad', date:'2026-06-01' }, null] });
   eq([mm.expenses.map(x => x.id), mm.expenses.map(x => x.auto), mm.transfers.map(x => x.fee), JSON.stringify(migrate(JSON.parse(JSON.stringify(mm)))) === JSON.stringify(mm)], [['y', 'ok'], [undefined, true], [8, undefined], true], 'migration drops an orphan automatic expense, cleans bad flags and fees, and is idempotent');
+  }
+  { // ---- editing and deleting transactions ----
+  const EA = () => [{ id:'a1', name:'Bank', type:'debit', start:20000, limit:0 }, { id:'a2', name:'Savings', type:'debit', start:1000, limit:0 }];
+  const mkE = (feeOn) => bd({ accounts:EA(), fee:{ on:feeOn, pct:0.1, min:0.5, max:20 } }), bl = (d, id) => balanceOf(d.accounts.find(a => a.id === id), d);
+  const dd = mkE(false), c1 = dd.cats[0].id, c2 = dd.cats[1].id, JS = d => JSON.stringify(d), PJ = periodFor('2026-07-10', 1);
+  bx(dd, c1, 100, '2026-06-05', { id:'e1', note:'x' }); bx(dd, c1, 40, '2026-06-06', { id:'e2' }); bx(dd, c2, 70, '2026-06-07', { id:'e3', acct:'a2' });
+  const fresh = mkE(false); bx(fresh, c2, 250, '2026-07-02', { id:'e1', acct:'a2', note:'n' }); bx(fresh, c1, 40, '2026-06-06', { id:'e2' }); bx(fresh, c2, 70, '2026-06-07', { id:'e3', acct:'a2' });
+  const j0 = JS(dd), r1 = editExpense(dd, 'e1', { amount:250, cat:c2, acct:'a2', date:'2026-07-02', note:'n', withFee:false });
+  eq([r1.err, bl(dd, 'a1') === bl(fresh, 'a1'), bl(dd, 'a2') === bl(fresh, 'a2'), sum(inPeriod(dd.expenses, PJ)), mascotFacts(dd, '2026-07-10').by(c2) === mascotFacts(fresh, '2026-07-10').by(c2), sum(inPeriod(dd.expenses, periodFor('2026-06-10', 1))) === sum(inPeriod(fresh.expenses, periodFor('2026-06-10', 1))), dd.expenses[0].id, dd.expenses[0].ts], [undefined, true, true, 250, true, true, 'e1', undefined], 'editing amount, category, account and date equals logging it that way originally; it moves between periods');
+  undoEditExpense(dd, r1.u); eq(JS(dd), j0, 'undo of a save restores the data exactly');
+  const df = mkE(true); bx(df, c1, 100, '2026-06-05', { id:'f1' }); const jf = JS(df);
+  let rf = editExpense(df, 'f1', { amount:5000, cat:c1, acct:'a1', date:'2026-06-05', note:'', withFee:true }); eq([df.expenses[0].amt, df.expenses[0].fee], [5005, 5], 'fee chip on: amount plus fee is stored, the fee is kept');
+  const jf2 = JS(df), rf2 = editExpense(df, 'f1', { amount:5000, cat:c1, acct:'a1', date:'2026-06-05', note:'', withFee:false }); eq([df.expenses[0].amt, 'fee' in df.expenses[0]], [5000, false], 'fee chip off: the fee is removed and amt is the plain amount');
+  undoEditExpense(df, rf2.u); eq(JS(df), jf2, 'undo of the fee removal restores exactly'); undoEditExpense(df, rf.u); eq(JS(df), jf, 'undo of the fee add restores exactly');
+  df.fee.pct = 0.5; editExpense(df, 'f1', { amount:5000, cat:c1, acct:'a1', date:'2026-06-05', note:'', withFee:true }); const kept = df.expenses[0].fee; df.expenses[0].fee = 5; df.expenses[0].amt = 5005;
+  editExpense(df, 'f1', { amount:5000, cat:c1, acct:'a1', date:'2026-06-06', note:'moved', withFee:true }); eq([kept, df.expenses[0].fee, df.expenses[0].amt], [20, 5, 5005], 'an untouched amount keeps its stored fee when the rule changed; a new amount recomputes');
+  editExpense(df, 'f1', { amount:6000, cat:c1, acct:'a1', date:'2026-06-06', note:'', withFee:true }); eq([df.expenses[0].fee, df.expenses[0].amt], [20, 6020], 'a changed amount uses the current rule');
+  eq([editExpense(dd, 'e1', { amount:0, cat:c1, acct:'a1', date:'2026-06-05' }).err, editExpense(dd, 'e1', { amount:5, cat:c1, acct:'a1', date:'2026-02-30' }).err, editExpense(dd, 'e1', { amount:5, cat:'zz', acct:'a1', date:'2026-06-05' }).err, editExpense(dd, 'e1', { amount:5, cat:c1, acct:'zz', date:'2026-06-05' }).err, editExpense(dd, 'nope', { amount:5 }).err].map(x => typeof x), ['string', 'string', 'string', 'string', 'string'], 'invalid edits are refused');
+  eq(JS(dd), j0, 'refused edits change nothing');
+  const du = deleteExpense(dd, 'e2'); eq([dd.expenses.map(x => x.id)], [['e1', 'e3']], 'delete removes the one expense'); undoDeleteExpense(dd, du); eq(JS(dd), j0, 'delete then undo restores order and data');
+  const lb = bd({ accounts:EA(), bills:[{ id:'b1', name:'Rent', amt:100, freq:'monthly', due:'2026-06-05', day:5, cat:c1, acct:'a1' }] }); payBill(lb, lb.bills[0], 100, '2026-06-05');
+  const le = lb.expenses[0]; eq([expEditable(le), expLinkNote(le), editExpense(lb, le.id, { amount:5, cat:c1, acct:'a1', date:'2026-06-05' }).err.length > 0, deleteExpense(lb, le.id), expEditable({ eventId:'e' }), expLinkNote({ eventId:'e', note:'Camp' }), expEditable({ importId:'i' })], [false, 'Created from Rent. Undo it from Plan or Invest.', true, null, false, 'Created from Camp. Undo it from Plan or Invest.', true], 'expenses made by ticking a bill or event are read-only; inbox-imported ones stay editable');
+  const tt = mkE(true); bx(tt, c1, 10, '2026-06-01', { id:'p1' }); const t1 = makeTransfer(tt, { from:'a1', to:'a2', amt:8000, date:'2026-06-05', withFee:true }); bx(tt, c1, 20, '2026-06-09', { id:'p2' }); const jt = JS(tt);
+  eq([editExpense(tt, tt.expenses[1].id, { amount:1, cat:c1, acct:'a1', date:'2026-06-05' }).err.length > 0, deleteExpense(tt, tt.expenses[1].id)], [true, null], 'an automatic fee cannot be edited or deleted directly');
+  const b1 = bl(tt, 'a1'), b2 = bl(tt, 'a2'), rt = editTransfer(tt, t1.id, { amount:5000, from:'a2', to:'a1', date:'2026-06-06', withFee:true });
+  eq([rt.err, tt.transfers[0].fee, tt.transfers[0].from, tt.expenses.find(x => x.auto).amt, tt.expenses.find(x => x.auto).acct, tt.expenses.find(x => x.auto).date, tt.expenses.length, bl(tt, 'a1') - b1, bl(tt, 'a2') - b2], [undefined, 5, 'a2', 5, 'a2', '2026-06-06', 3, 8008 + 5000, -8000 - 5005], 'transfer edit moves the money and updates the linked fee expense');
+  undoEditTransfer(tt, rt.u); eq(JS(tt), jt, 'undo of a transfer edit restores everything exactly');
+  const r0 = editTransfer(tt, t1.id, { amount:8000, from:'a1', to:'a2', date:'2026-06-05', withFee:false }); eq([tt.transfers[0].fee, tt.expenses.some(x => x.auto), tt.expenses.length, bl(tt, 'a1') - b1], [undefined, false, 2, 8], 'chip off removes the linked fee expense');
+  const r00 = editTransfer(tt, t1.id, { amount:8000, from:'a1', to:'a2', date:'2026-06-05', withFee:true }); eq([tt.transfers[0].fee, tt.expenses.filter(x => x.auto).length, bl(tt, 'a1') - b1], [8, 1, 0], 'chip on creates it again');
+  undoEditTransfer(tt, r00.u); undoEditTransfer(tt, r0.u); eq(JS(tt), jt, 'two undos in a row restore exactly');
+  eq([editTransfer(tt, t1.id, { amount:5, from:'a1', to:'a1', date:'2026-06-05' }).err, JS(tt) === jt], ['Pick two different accounts.', true], 'from and to must differ');
+  const dtu = deleteTransfer(tt, t1.id); eq([tt.transfers.length, tt.expenses.map(x => x.id)], [0, ['p1', 'p2']], 'delete removes the transfer and its fee together'); undoDeleteTransfer(tt, dtu); eq(JS(tt), jt, 'delete then undo restores both exactly, in order');
+  const dsv = data; try { data = tt; renderAdd(); const rr = $('recent').querySelector('.rrow'); eq([rr.getAttribute('role'), /^Edit /.test(rr.getAttribute('aria-label'))], ['button', true], 'Recent rows are tap targets');
+    rr.click(); eq(!!$('txsheet'), true, 'tapping opens the sheet'); txClose(); txOpen('exp', le.id); eq(!!$('txsheet'), false, 'an id that is not in the data opens nothing'); } finally { txClose(); data = dsv; renderAdd(); }
+  const dsv2 = data; try { data = lb; txOpen('exp', le.id); const ro = $('txsheet'); eq([!!ro, ro && /Created from Rent/.test(ro.textContent), ro && !/Delete/.test(ro.textContent), ro && !/Save/.test(ro.textContent)], [true, true, true, true], 'a linked expense opens read-only with no Save or Delete'); } finally { txClose(); data = dsv2; }
   }
   console.log('self-check finished (no assertion errors above = pass)');
 }
