@@ -160,6 +160,8 @@ input[type=checkbox] { width:24px; min-height:24px; padding:0; accent-color:var(
 input[type=radio] { width:22px; min-height:22px; padding:0; accent-color:var(--accent); flex:none; }
 .accts { display:flex; gap:8px; overflow-x:auto; margin:0 -16px 12px; padding:4px 16px 8px; scrollbar-width:none; }
 .accts::-webkit-scrollbar, .strip::-webkit-scrollbar { display:none; }
+#feebox { display:flex; align-items:center; gap:6px 12px; flex-wrap:wrap; margin:0 0 12px; } #feebox[hidden] { display:none; }
+#feebox .achip { gap:6px; } #feebox .achip[aria-pressed=true] { background:var(--accent-soft); box-shadow:0 0 0 2px var(--accent); font-weight:700; } #feebox .muted { font-size:14px; }
 .achip { flex:none; display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:8px 16px; border-radius:99px; background:var(--surface); box-shadow:var(--shadow); font-size:14px; }
 .achip.sel { background:var(--accent-soft); box-shadow:0 0 0 2.5px var(--accent); }
 .adot { width:10px; height:10px; border-radius:50%; flex:none; display:inline-block; }
@@ -295,6 +297,7 @@ nav button { padding:8px 6px; } nav button span.l { display:none; } nav button.o
   <section id="add" class="on">
     <div class="page-head"><h1>New expense</h1></div>
     <div class="amt"><small>EGP</small><input id="amount" inputmode="decimal" placeholder="0" autofocus autocomplete="off" aria-label="Amount in EGP"></div>
+    <div id="feebox" hidden></div>
     <div class="grid" id="chips"></div>
     <div class="accts" id="accts" hidden></div>
     <div class="meta">
@@ -322,7 +325,7 @@ const KEY = 'planner.v1';
 let memory = null; // fallback if localStorage is blocked
 function defaults() {
   const c = [['Food & Groceries','🛒'],['Eating Out','🍔'],['Transport','🚗'],['Bills & Utilities','💡'],['Shopping','🛍️'],['Health','💊'],['Fun','🎉'],['Other','📦']];
-  return { startDay:1, accent:'#0f9d8a', lastBackup:null, expenses:[], income:[], streams:[], transfers:[], adjustments:[], investments:[], contribs:[], bills:[], events:[], owed:[], holidays:{ on:true, islamicShift:0, seasonal:false },
+  return { startDay:1, accent:'#0f9d8a', lastBackup:null, expenses:[], income:[], streams:[], transfers:[], adjustments:[], investments:[], contribs:[], bills:[], events:[], owed:[], holidays:{ on:true, islamicShift:0, seasonal:false }, fee:{ on:false, pct:0.1, min:0.5, max:20 },
     accounts:[{ id:'a1', name:'Main', type:'debit', start:0, limit:0, hue:200 }], defaultAcct:'a1', mascot:mascotDefaults(), buffer:0, importedIds:[], lastInboxImport:'',
     cats:c.map((x,i) => ({ id:'c'+(i+1), name:x[0], emoji:x[1], budget:0 })) };
 }
@@ -356,6 +359,7 @@ function migrate(d) {
   d.owed = d.owed.filter(o => o && typeof o === 'object' && +o.amt > 0); const isD = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
   d.owed.forEach(o => { o.id = o.id || uid(); o.who = String(o.who || 'Someone').trim() || 'Someone'; o.amt = +o.amt; o.date = isD(o.date) ? o.date : ''; o.note = o.note || ''; o.paid = !!o.paid; o.paidDate = o.paid && isD(o.paidDate) ? o.paidDate : ''; o.incomeId = o.paid && typeof o.incomeId === 'string' ? o.incomeId : ''; });
   const hl = d.holidays && typeof d.holidays === 'object' ? d.holidays : {}; d.holidays = { on:hl.on !== false, islamicShift:[-1, 0, 1].includes(+hl.islamicShift) ? +hl.islamicShift : 0, seasonal:!!hl.seasonal };
+  d.fee = feeRuleOf(d.fee); d.expenses.forEach(x => { if (+x.fee > 0 && +x.fee < +x.amt) x.fee = r2(+x.fee); else delete x.fee; }); // fee is only the part of amt that was a fee
   d.buffer = +d.buffer > 0 ? +d.buffer : 0; d.streams.forEach(s => { s.payDay = s.payDay >= 1 && s.payDay <= 28 ? Math.round(s.payDay) : null;
     s.raises = (Array.isArray(s.raises) ? s.raises : []).filter(r => r && isD(r.from) && +r.val > 0 && (r.mode === 'pct' || r.mode === 'amt')).map(r => ({ id:r.id || uid(), from:r.from, mode:r.mode, val:+r.val, yearly:r.mode === 'pct' && !!r.yearly, until:isD(r.until) ? r.until : '', agreed:!!r.agreed, note:r.note || '', celebrated:!!r.celebrated, celebratedYear:+r.celebratedYear > 0 ? Math.floor(+r.celebratedYear) : null }));
     s.bonuses = (Array.isArray(s.bonuses) ? s.bonuses : []).filter(b => b && isD(b.date) && +b.amt > 0).map(b => ({ id:b.id || uid(), date:b.date, amt:+b.amt, yearly:!!b.yearly, acct:d.accounts.some(a => a.id === b.acct) ? b.acct : '', note:b.note || '', doneDates:(Array.isArray(b.doneDates) ? b.doneDates : []).filter(isD) })); });
@@ -804,7 +808,17 @@ function inboxAcct(d, name) { // an account name, or a card name that contains i
   const a = as.find(x => lo(x) === n) || as.find(x => lo(x).length >= 2 && n.includes(lo(x))) || (n.length >= 2 && as.find(x => lo(x).includes(n)));
   return a ? { id:a.id, found:true } : { id:d.defaultAcct, found:false };
 }
-const FLAG_CAT = 'category guessed', FLAG_ACCT = 'account not found', FLAG_DUP = 'looks like a duplicate';
+// ---------- InstaPay transfer fee: kept INSIDE the same expense. e.amt = total taken from the account (amount + fee), e.fee = the fee part (display and editing only) ----------
+const r2 = n => Math.round(n * 100) / 100; // money is rounded to the piaster, like the raise maths
+const FEE_DEFAULT = { on:false, pct:0.1, min:0.5, max:20 };
+function feeRuleOf(f) { // always returns a clean rule: pct 0..5, min and max >= 0, max >= min
+  f = f && typeof f === 'object' ? f : {}; const nv = (v, def) => v == null || v === '' || isNaN(+v) ? def : +v;
+  const pct = Math.min(5, Math.max(0, nv(f.pct, FEE_DEFAULT.pct))), min = Math.max(0, nv(f.min, FEE_DEFAULT.min)), max = Math.max(min, Math.max(0, nv(f.max, FEE_DEFAULT.max)));
+  return { on:!!f.on, pct:r2(pct * 1000) / 1000, min:r2(min), max:r2(max) };
+}
+function feeFor(amount, rule) { const r = feeRuleOf(rule); return amount > 0 ? r2(Math.min(r.max, Math.max(r.min, amount * r.pct / 100))) : 0; }
+const moneyX = n => 'EGP ' + (Number.isInteger(n) ? n.toLocaleString('en-US') : n.toLocaleString('en-US', { minimumFractionDigits:2, maximumFractionDigits:2 }).replace(/0$/, ''));
+const FLAG_CAT = 'category guessed', FLAG_ACCT = 'account not found', FLAG_DUP = 'looks like a duplicate', FLAG_FEE = 'InstaPay fee ignored: switch it on in Settings';
 function parseInbox(text, d, t) {
   const out = { items:[], bad:[], dup:0 }, seen = new Set(d.importedIds || []), inFile = new Set(), okDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s) && iso(parse(s)) === s;
   String(text).replace(/^\uFEFF/, '').split(/\r\n|\r|\n/).forEach(line0 => {
@@ -833,13 +847,16 @@ function parseInbox(text, d, t) {
       if (p.length < (type === 'E' ? 6 : 5) || !okDate(p[2])) return bad();
       const amt = inboxAmount(p[3]); if (!(amt > 0)) return bad();
       it.date = p[2]; it.amt = amt;
-      if (type === 'E') { const c = inboxCat(d, p[4]); it.cat = c.id; it.note = p.slice(6).join('|').trim(); if (c.guessed) it.flags.push(FLAG_CAT); }
+      if (type === 'E') { const c = inboxCat(d, p[4]); it.cat = c.id; if (c.guessed) it.flags.push(FLAG_CAT);
+        const wantFee = p.length >= 8 && /^(i|instapay|fee)$/i.test(p[p.length - 1]); it.note = p.slice(6, wantFee ? -1 : undefined).join('|').trim(); // 8th field (last): fee flag, so a note may still contain bars
+        if (wantFee) { if (d.fee && d.fee.on) { const fee = feeFor(amt, d.fee); if (fee > 0) { it.fee = fee; it.amt = r2(amt + fee); } } else it.flags.push(FLAG_FEE); } }
       else { const c = inboxCat(d, p[4]); it.cat = c.id; it.note = p[4]; if (c.id === otherCatId(d)) it.flags.push(FLAG_CAT); }
       const a = inboxAcct(d, p[5]); it.acct = a.id; if (!a.found) it.flags.push(FLAG_ACCT);
       it.name = it.note;
     }
     if (seen.has(id) || inFile.has(id)) { out.dup++; return; }
     inFile.add(id);
+    // duplicate check compares TOTALS on both sides: saved expenses hold amount + fee in amt, and it.amt already includes the fee
     if (it.kind === 'expense' && d.expenses.some(x => x.amt === it.amt && x.acct === it.acct && x.date === it.date)) it.flags.push(FLAG_DUP);
     out.items.push(it);
   });
@@ -849,7 +866,7 @@ function applyInbox(d, items, importId, t) { // saves the chosen items, tagged s
   const prevLast = d.lastInboxImport;
   items.forEach(it => {
     const f = { id:null, name:it.name, amt:it.amt, varies:it.varies, freq:it.freq, date:it.date, time:it.time || '', note:'', kind:it.ek || 'info', rep:it.rep, until:it.until, end:it.end || '', acct:it.acct, cat:it.cat };
-    if (it.kind === 'expense') d.expenses.push({ id:uid(), amt:it.amt, cat:it.cat, acct:it.acct, date:it.date, note:it.note || '', ts:Date.now(), importId });
+    if (it.kind === 'expense') d.expenses.push(Object.assign({ id:uid(), amt:it.amt, cat:it.cat, acct:it.acct, date:it.date, note:it.note || '', ts:Date.now(), importId }, it.fee > 0 ? { fee:it.fee } : {}));
     else if (it.kind === 'bill') d.bills.push(Object.assign(billFrom(f, it.name, it.amt), { importId }));
     else d.events.push(Object.assign(eventFrom(f, it.name, it.amt), { importId }));
     d.importedIds.push(it.id); if (it.ck) d.importedIds.push(it.ck);
@@ -979,8 +996,16 @@ function animateIn(root) {
 }
 
 // ---------- ADD tab ----------
-let selCat = null, selAcct = null, chosenDate = null;
+let selCat = null, selAcct = null, chosenDate = null, addFee = false; // addFee: the InstaPay chip, off again for every new expense
+function addFeeLine() { // live line under the amount: EGP 5,000 + EGP 5 fee = EGP 5,005
+  const l = $('feeline'); if (!l) return; const amt = parseFloat($('amount').value.replace(',', '.'));
+  if (!addFee) l.textContent = 'Adds ' + feeTxtRule(); else if (!(amt > 0)) l.textContent = 'Type an amount to see the fee'; else { const f = feeFor(amt, data.fee); l.textContent = moneyX(amt) + ' + ' + moneyX(f) + ' fee = ' + moneyX(r2(amt + f)); }
+}
+const feeTxtRule = () => { const r = data.fee; return r.pct + '% (min ' + moneyX(r.min) + ', max ' + moneyX(r.max) + ')'; };
 function renderAdd() {
+  const fb = $('feebox'); fb.replaceChildren(); fb.hidden = !data.fee.on;
+  if (data.fee.on) fb.append(h('button', { class:'achip', 'aria-pressed':String(addFee), onclick: () => { addFee = !addFee; renderAdd(); } }, 'InstaPay fee'), h('span', { id:'feeline', class:'muted' })); else addFee = false;
+  addFeeLine();
   if (!data.cats.find(c => c.id === selCat)) selCat = null;
   if (!data.accounts.some(a => a.id === selAcct)) selAcct = data.defaultAcct;
   const ac = $('accts'); ac.replaceChildren(); ac.hidden = data.accounts.length < 2; // only shown when there is a choice
@@ -994,7 +1019,7 @@ function renderAdd() {
   const last = data.expenses.slice().sort((a, b) => b.date.localeCompare(a.date) || (b.ts || 0) - (a.ts || 0)).slice(0, 5);
   if (!last.length) r.append(h('div', { class:'empty-mini', text:'Nothing logged yet. Your last 5 expenses will show here.' }));
   last.forEach(x => { const c = catOf(x.cat); r.append(h('div', { class:'rrow' }, tile(c, true),
-    h('div', { class:'mid' }, h('div', { style:'font-weight:600', text:c.name }), h('div', { class:'muted', text:(x.note ? x.note + ' · ' : '') + dayName(x.date) + (data.accounts.length > 1 ? ' · ' + acctOf(x.acct).name : '') })),
+    h('div', { class:'mid' }, h('div', { style:'font-weight:600', text:c.name }), h('div', { class:'muted', style:'white-space:normal', text:(x.note ? x.note + ' · ' : '') + dayName(x.date) + (data.accounts.length > 1 ? ' · ' + acctOf(x.acct).name : '') + (x.fee > 0 ? ' · incl. ' + moneyX(x.fee) + ' fee' : '') })),
     h('b', { text:fmt(x.amt) }),
     h('button', { class:'icon-btn', title:'Delete', 'aria-label':'Delete expense', onclick: () => { data.expenses = data.expenses.filter(e => e.id !== x.id); save(); renderAdd(); } }, icon('x', 18)))); });
 }
@@ -1002,8 +1027,9 @@ function addExpense() {
   const amt = parseFloat($('amount').value.replace(',', '.'));
   if (!(amt > 0)) return toast('Enter an amount above 0');
   if (!selCat) return toast('Pick a category');
-  data.expenses.push({ id:uid(), amt, cat:selCat, acct:selAcct, date: chosenDate || today(), note:$('note').value.trim(), ts:Date.now() });
-  save();
+  const fee = data.fee.on && addFee ? feeFor(amt, data.fee) : 0; // same expense: amt = total, fee = the fee part
+  data.expenses.push(Object.assign({ id:uid(), amt:fee > 0 ? r2(amt + fee) : amt, cat:selCat, acct:selAcct, date: chosenDate || today(), note:$('note').value.trim(), ts:Date.now() }, fee > 0 ? { fee } : {}));
+  save(); addFee = false;
   $('amount').value = ''; $('note').value = '';
   toast('Saved', true); renderAdd(); $('amount').focus();
 }
@@ -1034,7 +1060,7 @@ function inboxRow(it) {
   const row = h('div', { class:'irow' }, h('input', { type:'checkbox', checked:!!inboxUi.sel[it.id], 'aria-label':'Include ' + title, onchange: e => { inboxUi.sel[it.id] = e.target.checked; renderInboxSheet(); } }),
     h('button', { class:'imain', 'aria-expanded':String(open), onclick: () => { inboxUi.open = open ? null : it.id; renderInboxSheet(); } },
       h('div', { class:'itop' }, h('span', { class:'pill', text:it.src === 'calendar' ? 'Calendar' : KIND_LABEL[it.kind] }), h('span', { class:'ititle', text:title }), h('b', { text:it.amt > 0 ? fmt(it.amt) : it.kind === 'bill' ? 'Varies' : '' })),
-      h('div', { class:'muted', text:dayName(it.date) + (it.end ? ' - ' + dayName(it.end) + ' (' + (daysBetween(it.date, it.end) + 1) + ' days)' : '') + (it.src === 'calendar' ? (it.time ? ' \u00b7 ' + it.time : ' \u00b7 All day') + (it.rep !== 'once' ? ' \u00b7 ' + EV_REPS[it.rep] : '') : ' \u00b7 ' + acctOf(it.acct).name) + (it.kind === 'bill' ? ' \u00b7 ' + FREQS[it.freq] : '') }),
+      h('div', { class:'muted', text:dayName(it.date) + (it.end ? ' - ' + dayName(it.end) + ' (' + (daysBetween(it.date, it.end) + 1) + ' days)' : '') + (it.src === 'calendar' ? (it.time ? ' \u00b7 ' + it.time : ' \u00b7 All day') + (it.rep !== 'once' ? ' \u00b7 ' + EV_REPS[it.rep] : '') : ' \u00b7 ' + acctOf(it.acct).name) + (it.kind === 'bill' ? ' \u00b7 ' + FREQS[it.freq] : '') + (it.fee > 0 ? ' \u00b7 incl. ' + moneyX(it.fee) + ' fee' : '') }),
       it.flags.length ? h('div', { class:'iflags' }, ...it.flags.map(f => h('span', { class:'iflag', text:f }))) : null));
   if (!open) return row;
   const edit = h('div', { class:'iedit' });
@@ -1076,6 +1102,7 @@ const GUIDE = [
     'Optional: do the same with Copy my account list for a second Choose from List.',
     'Format Date on Current Date: custom format yyyy-MM-dd. Add another Format Date on Current Date: custom format yyyyMMddHHmmssSSS. That second one is the unique id.',
     'Text: E|id|date|amount|category|account| using the variables above (tap each spot and pick the variable). The | is the vertical bar character, with no spaces around it.',
+    'To include the InstaPay fee, end the Log expense line with |I (for example by adding a second Ask: InstaPay?).',
     'Append to Text File: file planner-inbox.txt in Shortcuts, Make New Line turned on.',
     'Show Notification: Logged.',
     'Add it to your Home Screen, Lock Screen or Control Center for one-tap logging.']],
@@ -1480,6 +1507,16 @@ function renderSettings() {
   ic.append(h('button', { class:'link', onclick: () => { data.streams.push({ id:uid(), name:'New stream', amount:0, type:'monthly', acct:data.defaultAcct }); save(); renderSettings(); } }, icon('plus', 18), 'Add income stream'));
   s.append(ic);
 
+  // InstaPay transfer fee
+  const setFee = k => e => { data.fee = feeRuleOf(Object.assign({}, data.fee, { [k]:e.target.value })); save(); renderAdd(); renderSettings(); };
+  const fi = (k, label, v, step) => h('div', { style:'flex:1;min-width:0' }, h('div', { class:'pf-l', text:label }), h('input', { type:'number', min:0, step, inputMode:'decimal', value:v, 'aria-label':label, onchange:setFee(k) }));
+  s.append(h('div', { class:'card' }, secTitle('Transfer fee (InstaPay)', 'swap'),
+    h('button', { class:'togg', 'aria-pressed':String(data.fee.on), onclick: () => { data.fee.on = !data.fee.on; save(); renderAdd(); renderSettings(); } },
+      h('span', {}, h('b', { text:'Add a fee option when I log expenses' }), h('div', { class:'muted', text:'The fee stays inside the same expense and counts in every total.' })), h('span', { class:'sw2' })),
+    h('div', { class:'row', style:'margin-top:8px;align-items:flex-start' }, fi('pct', 'Percent', data.fee.pct, '0.01'), fi('min', 'Minimum fee (EGP)', data.fee.min, '0.1'), fi('max', 'Maximum fee (EGP)', data.fee.max, '1')),
+    h('div', { class:'muted', style:'margin-top:8px', text:'Example: ' + moneyX(5000) + ' costs ' + moneyX(feeFor(5000, data.fee)) + ' in fees.' }),
+    h('div', { class:'muted', style:'margin-top:4px', text:'Fees differ by bank and change over time. Check your bank and edit these numbers.' })));
+
   // holidays and occasions
   const hol = data.holidays, hc = h('div', { class:'card' }, secTitle('Holidays and occasions', 'cal'),
     h('label', { class:'chk' }, h('input', { type:'checkbox', checked:hol.on, onchange: e => { hol.on = e.target.checked; save(); renderSettings(); } }), h('span', { text:'Show Egyptian holidays and occasions' })));
@@ -1868,7 +1905,7 @@ function calPanel(date, r) {
   if (r.spent.length) {
     card.append(h('div', { class:'grp', text:'Spent · ' + fmt(r.spentTotal) }));
     r.spent.forEach(x => { n++; card.append(h('div', { class:'act' }, tile(catOf(x.cat), true), h('div', { style:'flex:1;min-width:0' }, h('div', { style:'overflow:hidden;text-overflow:ellipsis;white-space:nowrap', text:x.note || catOf(x.cat).name }),
-      h('div', { class:'muted', text:catOf(x.cat).name + (data.accounts.length > 1 ? ' · ' + acctOf(x.acct).name : '') })), h('b', { text:fmt(x.amt) }))); });
+      h('div', { class:'muted', text:catOf(x.cat).name + (data.accounts.length > 1 ? ' · ' + acctOf(x.acct).name : '') + (x.fee > 0 ? ' · incl. ' + moneyX(x.fee) + ' fee' : '') })), h('b', { text:fmt(x.amt) }))); });
   }
   if (!n) card.append(h('div', { class:'muted', text:date < t ? 'Nothing recorded for this day.' : 'Nothing planned for this day.' }));
   return card;
@@ -2798,7 +2835,7 @@ function showTab(t) {
 let data = load();
 applyAccent();
 $('dateIc').append(icon('cal', 18)); $('saveIc').append(icon('check', 22));
-$('saveBtn').onclick = addExpense;
+$('saveBtn').onclick = addExpense; $('amount').addEventListener('input', addFeeLine);
 $('amount').addEventListener('keydown', e => { if (e.key === 'Enter') addExpense(); });
 $('dateLink').onclick = () => { const d = $('date'); d.hidden = false; d.value = chosenDate || today(); d.focus(); };
 $('date').onchange = e => { chosenDate = e.target.value || null; e.target.hidden = true; renderAdd(); };
@@ -3263,6 +3300,27 @@ if (location.hash === '#test') {
   eq([confettiOk({}), confettiOk({ quiet:true }), confettiOk({ reduced:true }), confettiOk({ test:true }), confettiNow()], [true, false, false, false, false], 'confetti guard: quiet, reduced motion and #test get none');
   const mr = bd({ streams:[{ id:'x', name:'A', amount:5, type:'monthly', acct:'a1' }, { id:'y', name:'B', amount:5, type:'irregular', acct:'a1', raises:[{ from:'bad', val:5, mode:'pct' }, { from:'2027-01-01', val:0, mode:'pct' }, null, { from:'2027-01-01', val:5, mode:'pct', yearly:1, agreed:1 }, { from:'2027-01-01', val:5, mode:'amt', yearly:true }], bonuses:[{ date:'2026-01-01', amt:0 }, { date:'2026-01-01', amt:9, doneDates:['2026-01-01', 'bad'] }] }] });
   eq([mr.streams[0].raises, mr.streams[0].bonuses, mr.streams[1].raises.length, mr.streams[1].raises[0].yearly, mr.streams[1].raises[1].yearly, mr.streams[1].bonuses.length, mr.streams[1].bonuses[0].doneDates, JSON.stringify(migrate(JSON.parse(JSON.stringify(mr))).streams) === JSON.stringify(mr.streams)], [[], [], 2, true, false, 1, ['2026-01-01'], true], 'old streams get empty lists, bad rows are cleaned, migration is idempotent');
+  }
+  { // ---- InstaPay fee inside the same expense ----
+  const RL = { on:true, pct:0.1, min:0.5, max:20 };
+  eq([feeFor(5000, RL), feeFor(100, RL), feeFor(50000, RL), feeFor(0, RL), feeFor(-50, RL), feeFor(12345.67, RL), feeFor(1000, RL)], [5, 0.5, 20, 0, 0, 12.35, 1], 'fee: 0.1% with minimum 0.5 and maximum 20, rounded to the piaster, none for 0 or negative');
+  const RC = { pct:1, min:2, max:100 }; eq([feeFor(150, RC), feeFor(1000, RC), feeFor(99999, RC), feeFor(100, undefined)], [2, 10, 100, 0.5], 'a custom rule, and no rule means the defaults');
+  eq([feeRuleOf({ pct:9, min:-1, max:0.1 }), feeRuleOf({ min:5, max:2 }), feeRuleOf(null), feeRuleOf({ pct:'x', min:'', max:'7', on:1 })], [{ on:false, pct:5, min:0, max:0.1 }, { on:false, pct:0.1, min:5, max:5 }, { on:false, pct:0.1, min:0.5, max:20 }, { on:true, pct:0.1, min:0.5, max:7 }], 'the rule is clamped: percent 0..5, min and max not negative, max not below min');
+  eq([moneyX(5000), moneyX(5), moneyX(0.5), moneyX(12.3), moneyX(5005)], ['EGP 5,000', 'EGP 5', 'EGP 0.5', 'EGP 12.3', 'EGP 5,005'], 'fee amounts show decimals only when needed');
+  const F1 = od({ fee:RL }, 1000), F2 = od({}, 1000), c1 = F1.cats[0].id, fb = () => balanceOf(F1.accounts[0], F1), nb = () => balanceOf(F2.accounts[0], F2), fb0 = fb();
+  bx(F1, c1, 5005, '2026-06-05', { fee:5, id:'fx' }); bx(F2, c1, 5005, '2026-06-05');
+  eq([F1.expenses[0].amt, F1.expenses[0].fee, fb() === nb(), fb0 - fb(), mascotFacts(F1, BT).by(c1) === mascotFacts(F2, BT).by(c1), JSON.stringify(mascotFacts(F1, BT).safe) === JSON.stringify(mascotFacts(F2, BT).safe), JSON.stringify([projectBalances(F1, BT, 60), overdraftReport(F1, BT)]) === JSON.stringify([projectBalances(F2, BT, 60), overdraftReport(F2, BT)])], [5005, 5, true, 5005, true, true, true], 'an expense with a fee stores the total; balance, category total, safe amount and forecasts equal the same expense without a fee');
+  F1.expenses = F1.expenses.filter(x => x.id !== 'fx'); eq(fb(), fb0, 'deleting the expense removes amount and fee together and restores the balance exactly');
+  const m1 = migrate({ cats:defaults().cats, expenses:[{ id:'a', amt:5005, fee:5, cat:c1, date:'2026-06-01' }, { id:'b', amt:100, fee:0, cat:c1, date:'2026-06-01' }, { id:'c', amt:100, fee:100, cat:c1, date:'2026-06-01' }, { id:'d', amt:100, fee:'x', cat:c1, date:'2026-06-01' }, { id:'e', amt:100, cat:c1, date:'2026-06-01' }], income:[], streams:[], startDay:1, fee:{ on:1, pct:'x', min:-3, max:1 } });
+  eq([m1.expenses.map(x => x.fee), m1.fee, JSON.stringify(migrate(JSON.parse(JSON.stringify(m1)))) === JSON.stringify(m1), bd().fee], [[5, undefined, undefined, undefined, undefined], { on:true, pct:0.1, min:0, max:1 }, true, { on:false, pct:0.1, min:0.5, max:20 }], 'old data without a fee block migrates to the defaults, bad fee values are dropped, migration is idempotent');
+  const IL = (d, line) => parseInbox(line, d, BT).items[0], FL = 'E|i1|2026-06-10|5000|Food & Groceries||lunch|';
+  let ii = IL(F1, FL + 'I'); eq([ii.amt, ii.fee, ii.note, ii.flags.includes(FLAG_FEE)], [5005, 5, 'lunch', false], 'inbox flag I with the fee switched on adds the fee to the total');
+  eq([IL(F1, FL + 'instapay').fee, IL(F1, FL + 'FEE').amt, IL(F1, FL + 'x').amt, IL(F1, FL + 'x').note, IL(F1, 'E|i9|2026-06-10|5000|Food & Groceries||I').note], [5, 5005, 5000, 'lunch|x', 'I'], 'flag words are case-insensitive; other last fields stay part of the note; a 7-field line is never a flag');
+  ii = IL(F2, FL + 'I'); eq([ii.amt, ii.fee, ii.flags.includes(FLAG_FEE)], [5000, undefined, true], 'flag I with the fee switched off is ignored and flagged');
+  eq([IL(F1, 'P|p1|2026-06-10|300|Cafe|Visa||I'), IL(F1, 'P|p1|2026-06-10|300|Cafe|Visa').fee].map(x => x && x.fee), [undefined, undefined], 'Apple Pay lines never get fees');
+  const u = applyInbox(F1, [IL(F1, FL + 'I')], 'imp1', BT), fbi = fb(); eq([F1.expenses[0].amt, F1.expenses[0].fee, fb0 - fbi], [5005, 5, 5005], 'importing a fee line saves total and fee'); // the duplicate check below compares totals on both sides
+  eq(parseInbox('E|i2|2026-06-10|5000|Food & Groceries||lunch|I', F1, BT).items[0].flags.includes(FLAG_DUP), true, 'the duplicate check compares totals');
+  undoInbox(F1, u); eq(fb(), fb0, 'undoing the import restores the balance exactly');
   }
   console.log('self-check finished (no assertion errors above = pass)');
 }
