@@ -3151,17 +3151,17 @@ function setupOpen(rerun) {
   };
   const draw = () => {
     body.replaceChildren(); foot.replaceChildren();
-    if (su.step === 0) {
-      const inp = h('input', { value:su.name, maxLength:24, placeholder:'Your name', 'aria-label':'Your name', autocomplete:'off', oninput: e => { su.name = cleanName(e.target.value); hello(); }, onkeydown: e => { if (e.key === 'Enter') { su.step = 1; draw(); } } });
+    if (su.step === 1) { // the look comes first (step 0), then the name
+      const inp = h('input', { value:su.name, maxLength:24, placeholder:'Your name', 'aria-label':'Your name', autocomplete:'off', oninput: e => { su.name = cleanName(e.target.value); hello(); }, onkeydown: e => { if (e.key === 'Enter') { su.step = 2; draw(); } } });
       body.append(h('h2', { class:'su-q', text:'What should we call you?' }), h('div', { class:'muted', style:'margin-bottom:12px', text:'Optional. Baron uses it to say hello. It stays on this phone.' }), inp);
-    } else if (su.step === 1) {
+    } else if (su.step === 2) {
       body.append(h('h2', { class:'su-q', text:'What should it hold?' }), h('div', { class:'muted', style:'margin-bottom:10px', text:'Tap to switch parts on or off. Hidden parts keep their data and still count in your totals.' }));
       const grid = h('div', { class:'mgrid' });
       MODS.forEach(([k, label, ic, sub]) => { const always = k === 'expenses', on = always || su.mods[k] !== false;
         grid.append(mchipEl(ic, label, sub, on, { always, onToggle:(nx, b) => { su.mods[k] = nx; b.setAttribute('aria-pressed', String(nx)); popEl(b); pv.apply(su.mods); pv.tabs(su.mods); } })); });
       body.append(grid);
-    } else if (su.step === 2) {
-      const tmp = { cats:data.cats.map(c => Object.assign({}, c, { active:su.cats[c.id] === false ? false : undefined })) }; // draft flags, so the guard works before anything is saved
+    } else if (su.step === 3) {
+      const tmp ={ cats:data.cats.map(c => Object.assign({}, c, { active:su.cats[c.id] === false ? false : undefined })) }; // draft flags, so the guard works before anything is saved
       body.append(h('h2', { class:'su-q', text:'Which categories do you spend on?' }), h('div', { class:'muted', style:'margin-bottom:10px', text:'Hidden ones keep their history. You can change this any time in Settings.' }),
         catGrid(c => su.cats[c.id] !== false, (c, nx, b) => { const t = tmp.cats.find(k => k.id === c.id); const err = setCatActive({ cats:tmp.cats }, c.id, nx); if (err) return shakeNote(b, err); su.cats[c.id] = nx; b.setAttribute('aria-pressed', String(nx)); popEl(b); }));
     } else {
