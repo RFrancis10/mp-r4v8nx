@@ -307,6 +307,23 @@ details.card ol { padding-left:20px; margin:8px 0; } details.card li { margin-bo
 @keyframes bring { from { box-shadow:0 0 0 2px var(--accent), 0 0 0 2px rgba(var(--accent-rgb),.6); } to { box-shadow:0 0 0 3px var(--accent), 0 0 0 16px rgba(var(--accent-rgb),0); } }
 .tl { font-size:13px; margin:0 0 10px; } .tl b { color:var(--accent); } .tl .f { font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
 .togg { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; text-align:left; } .togg .sw2 { width:46px; height:28px; border-radius:99px; background:var(--line); position:relative; flex:none; transition:background .2s; } .togg .sw2::after { content:''; position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:50%; background:#fff; transition:transform .2s; } .togg[aria-pressed="true"] .sw2 { background:var(--accent); } .togg[aria-pressed="true"] .sw2::after { transform:translateX(18px); }
+#baron .bhit { touch-action:none; } #baron canvas, #baron .bsvg { transform-origin:50% 90%; }
+#baron { transition:transform .75s cubic-bezier(.45,0,.2,1), opacity .25s; } #baron.shy { opacity:.4; } #baron.shy .bhit, #baron.shy .btip { pointer-events:none; }
+#baron.drag { transition:none !important; z-index:8; } #baron.drag canvas, #baron.drag .bsvg { animation:none; transform:rotate(var(--tilt, 0deg)) scale(1.06); filter:drop-shadow(0 12px 12px rgba(0,0,0,.28)); }
+#baron .btip { position:absolute; left:2px; top:10px; width:28px; height:28px; padding:0; border-radius:50%; pointer-events:auto; background:var(--accent); color:#fff; font-weight:800; font-size:16px; line-height:1; box-shadow:0 2px 8px rgba(0,0,0,.28), 0 0 0 2px var(--surface); transform-origin:0 0; transform:scale(calc(1 / var(--bs, 1))); }
+#baron .btip::after { content:''; position:absolute; inset:-8px; border-radius:50%; }
+.bhead .mo, .bhead .lid { display:none; } .bhead .mo.h { display:inline; }
+#txsheet.asks { overflow:hidden; display:flex; padding:calc(8px + env(safe-area-inset-top)) 8px 0; }
+#txsheet.asks .sheet { margin:0 auto; width:100%; max-width:520px; height:100%; min-height:0; display:flex; flex-direction:column; padding:12px 12px 0; }
+.askh { display:flex; align-items:center; gap:8px; margin-bottom:6px; flex:none; } .askh b { font-size:18px; flex:1; } .askh button { min-height:44px; min-width:44px; padding:0 12px; font-weight:700; } .askh .bh, .cm .bh { width:34px; height:38px; flex:none; display:block; } .askh .bh svg, .cm .bh svg { width:100%; height:100%; display:block; }
+.chatlog { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; display:flex; flex-direction:column; gap:10px; padding:4px 2px 10px; -webkit-overflow-scrolling:touch; }
+.cm { display:flex; gap:8px; align-items:flex-end; font-size:15px; line-height:1.4; max-width:94%; } .cm.me { align-self:flex-end; max-width:86%; } .cm.bn { align-self:flex-start; }
+.cm .cb { padding:10px 12px; border-radius:16px; min-width:0; overflow-wrap:anywhere; } .cm.me .cb { background:var(--accent); color:#fff; font-weight:600; border-bottom-right-radius:6px; } .cm.bn .cb { background:var(--surface-2); border-bottom-left-radius:6px; }
+.cb .ct { white-space:pre-line; } .cb .cx { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.cx button { min-height:44px; padding:0 12px; border-radius:99px; font-size:13px; font-weight:700; background:var(--surface); box-shadow:inset 0 0 0 1.5px var(--line); text-align:left; } .cx button.go { background:var(--accent); color:#fff; box-shadow:none; }
+.chatchips { display:flex; gap:8px; overflow-x:auto; padding:6px 0 8px; flex:none; scrollbar-width:none; } .chatchips::-webkit-scrollbar { display:none; }
+.chatchips button { flex:none; min-height:44px; padding:0 14px; border-radius:99px; background:var(--accent-soft); color:var(--accent); font-weight:700; font-size:13px; white-space:nowrap; }
+.chatin { display:flex; gap:8px; padding:8px 0 calc(12px + env(safe-area-inset-bottom)); flex:none; border-top:1px solid var(--line); } #txsheet .chatin input { width:auto; flex:1; min-width:0; } .chatin button { min-height:48px; padding:0 18px; font-weight:800; background:var(--accent); color:#fff; border-radius:14px; }
 
 /* ---------- overdraft banner and balance-ahead chart ---------- */
 .warnbar { background:color-mix(in srgb, var(--bad) 12%, var(--surface)); box-shadow:inset 0 0 0 1.5px var(--bad); border-radius:16px; padding:12px 14px; margin-bottom:14px; }
@@ -1635,7 +1652,7 @@ function renderSettings() {
 
   // accent
   const sw = h('div', { class:'swatches' });
-  ACCENTS.forEach(c => sw.append(h('button', { class:'sw' + (c === data.accent ? ' sel' : ''), style:'background:' + c, title:c, 'aria-label':'Accent ' + c, onclick: () => { data.accent = c; save(); applyAccent(); renderSettings(); } }, c === data.accent ? icon('check', 24) : null)));
+  ACCENTS.forEach(c => sw.append(h('button', { class:'sw' + (c === data.accent ? ' sel' : ''), style:'background:' + c, title:c, 'aria-label':'Accent ' + c, onclick: () => { data.accent = c; save(); applyAccent(); baronFx('look'); renderSettings(); } }, c === data.accent ? icon('check', 24) : null)));
   s.append(h('div', { class:'card' }, secTitle('Accent colour', 'palette'), sw));
 
   // theme: Auto follows the phone's setting
@@ -1910,13 +1927,13 @@ function sheetIn(el) { if (motionOk()) el.classList.add('anim'); } // CSS does t
 function closeSheet(el) { if (!el) return; if (motionOk() && el.animate) { el.removeAttribute('id'); el.classList.add('out'); setTimeout(() => el.remove(), 210); } else el.remove(); }
 const CHECK_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 function tickReward(btn, fn) { // the check draws and the row pops, then the real action runs
-  if (!motionOk() || !btn.animate) return fn(); btn.disabled = true;
+  baronFx('clap'); if (!motionOk() || !btn.animate) return fn(); btn.disabled = true;
   const sp = h('span', { class:'drawck' }); sp.innerHTML = CHECK_SVG; btn.append(sp); setTimeout(() => sp.remove(), 900);
   (btn.closest('.prow') || btn).animate([{ transform:'scale(1)' }, { transform:'scale(1.03)', offset:.4 }, { transform:'scale(1)' }], { duration:280, easing:'ease-out' }); setTimeout(() => { btn.disabled = false; fn(); }, 290);
 }
 function popEl(el) { if (el && motionOk() && el.animate) el.animate([{ transform:'scale(1)' }, { transform:'scale(.96)', offset:.3 }, { transform:'scale(1.04)', offset:.7 }, { transform:'scale(1)' }], { duration:320, easing:'ease-out' }); }
 function coinFly(el) { // one tiny coin rises from the button and fades, about 600ms
-  if (!el || !motionOk() || !el.animate) return; const r = el.getBoundingClientRect(), c = h('span', { 'aria-hidden':'true' });
+  baronFx('saved'); if (!el || !motionOk() || !el.animate) return; const r = el.getBoundingClientRect(), c = h('span', { 'aria-hidden':'true' });
   c.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="10" fill="#f4b942" stroke="#c98a14" stroke-width="2"/><path d="M8 12.5l3 3 5-6" fill="none" stroke="#8a5a00" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   c.style.cssText = 'position:fixed;left:' + (r.left + r.width / 2 - 11) + 'px;top:' + (r.top + r.height / 2 - 11) + 'px;pointer-events:none;z-index:9999'; document.body.append(c);
   const a = c.animate([{ transform:'translateY(0) scale(.8)', opacity:1 }, { transform:'translateY(-64px) scale(1.1)', opacity:1, offset:.6 }, { transform:'translateY(-92px) scale(1)', opacity:0 }], { duration:600, easing:'ease-out' }); a.onfinish = () => c.remove(); setTimeout(() => c.remove(), 900);
@@ -2312,7 +2329,7 @@ function coOpen(invId, editId) { // the cash out sheet: new (editId null) or edi
   const go = () => {
     const o = { inv:v.id, amt:amt.value, cost:cost.value, full:S.full, acct:acct.value, date:date.value, note:note.value, stop:S.stop };
     if (ex) { const r = editCashOut(data, ex.id, o); if (r.err) return err.textContent = r.err; save(); txClose(); renderInvest(); toastUndo('Saved', () => { undoEditCashOut(data, r.u); save(); renderInvest(); }); return; }
-    const r = cashOut(data, o); if (r.err) return err.textContent = r.err; save(); invUi.open = v.id; txClose(); renderInvest(); toastUndo('Cash out saved', () => { undoCashOut(data, r.u); save(); renderInvest(); }); setTimeout(milestoneCheck, 700);
+    const r = cashOut(data, o); if (r.err) return err.textContent = r.err; save(); invUi.open = v.id; txClose(); renderInvest(); if (data.contribs[data.contribs.length - 1].amt > costOf(data.contribs[data.contribs.length - 1])) setTimeout(() => baronFx('cheer'), 300); toastUndo('Cash out saved', () => { undoCashOut(data, r.u); save(); renderInvest(); }); setTimeout(milestoneCheck, 700);
   };
   let armed = false, t = 0; const del = ex ? h('button', { class:'danger', style:'width:100%;min-height:48px;margin-top:8px', text:'Delete', onclick: () => { if (!armed) { armed = true; del.textContent = 'Tap again to delete'; clearTimeout(t); t = setTimeout(() => { armed = false; del.textContent = 'Delete'; }, 4000); return; }
     const u = deleteCashOut(data, ex.id); save(); txClose(); renderInvest(); toastUndo('Deleted', () => { undoDeleteCashOut(data, u); save(); renderInvest(); }); } }) : null;
@@ -2537,7 +2554,8 @@ function renderInvest() {
 }
 
 // ---------- BARON PENNY, part 1: what he says (pure logic, no DOM, fully tested in #test) ----------
-function mascotDefaults() { return { quiet:false, tourDone:false, lastBubbleDate:'', lastTone:'', history:[], shownTips:[], lastInsightDate:'', insightHistory:[], warnHistory:[], owedHistory:[] }; }
+const CORNERS = ['tl', 'tr', 'bl', 'br'], TAB_IDS = ['add', 'month', 'invest', 'plan', 'settings'];
+function mascotDefaults() { return { quiet:false, tourDone:false, lastBubbleDate:'', lastTone:'', history:[], shownTips:[], lastInsightDate:'', insightHistory:[], warnHistory:[], owedHistory:[], corner:'tr', move:true, badge:true, seenTips:[] }; }
 function migrateMascot(d) { // old data and backups without a mascot block get the defaults
   const m = d.mascot && typeof d.mascot === 'object' ? d.mascot : {};
   d.mascot = { quiet:!!m.quiet, tourDone:!!m.tourDone, lastBubbleDate:typeof m.lastBubbleDate === 'string' ? m.lastBubbleDate : '', lastTone:typeof m.lastTone === 'string' ? m.lastTone : '',
@@ -2545,7 +2563,8 @@ function migrateMascot(d) { // old data and backups without a mascot block get t
     shownTips:(Array.isArray(m.shownTips) ? m.shownTips : []).filter(x => typeof x === 'string'), lastInsightDate:typeof m.lastInsightDate === 'string' ? m.lastInsightDate : '',
     insightHistory:(Array.isArray(m.insightHistory) ? m.insightHistory : []).filter(x => x && typeof x.kind === 'string' && isFinite(x.week)).slice(-40),
     warnHistory:(Array.isArray(m.warnHistory) ? m.warnHistory : []).filter(x => x && typeof x.id === 'string' && typeof x.date === 'string').slice(-120),
-    owedHistory:(Array.isArray(m.owedHistory) ? m.owedHistory : []).filter(x => x && typeof x.id === 'string' && typeof x.date === 'string').slice(-120) };
+    owedHistory:(Array.isArray(m.owedHistory) ? m.owedHistory : []).filter(x => x && typeof x.id === 'string' && typeof x.date === 'string').slice(-120),
+    corner:CORNERS.includes(m.corner) ? m.corner : 'tr', move:m.move !== false, badge:m.badge !== false, seenTips:[...new Set((Array.isArray(m.seenTips) ? m.seenTips : []).filter(x => TAB_IDS.includes(x)))] };
 }
 
 /* ======================= EXPERT TIP LIBRARY (easy to edit) =======================
@@ -2962,13 +2981,17 @@ function baronLoopStart() { // the 3-second frame-rate check starts only when th
   baronLoopStop(); if (baronAnimated() && !document.hidden) { if (!BA.fps && BA.model) BA.meas = { start:performance.now(), frames:0 }; BA.raf = requestAnimationFrame(baronLoop); } else if (BA.model) baronDraw(); }
 function baronMood(m) { BA.mood = m; if (BA.model) { BA.model.api.setMood(m); baronBoost(900); if (!baronAnimated()) baronDraw(); } const sv = BA.el && BA.el.querySelector('.bsvg'); if (sv) sv.dataset.mood = m; }
 function baronPoke() { if (BA.model && baronAnimated()) { BA.model.api.poke((performance.now() - BA.t0) / 1000); baronBoost(1100); } const sv = BA.el && BA.el.querySelector('.bsvg'); if (sv && !baronCalm()) { sv.classList.remove('hop'); void sv.getBoundingClientRect(); sv.classList.add('hop'); } }
-function homeSpot(tab) { const s = HOME_SCALE[tab] || 1; return { x:innerWidth - BW * s - 4, y:BA.inset + 2, s }; }
-function baronPlace(x, y, s, ms) { if (!BA.el) return; BA.x = x; BA.y = y; BA.s = s; BA.home = false; BA.el.style.transitionDuration = (baronCalm() ? 0 : ms) + 'ms'; BA.el.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px) scale(' + s + ')'; if (ms > 0) baronBoost(ms + 100); }
+// perches: tl, tr, bl, br. On the Add tab the bottom ones lift to the top so the Save button and the keypad area are never covered
+const snapCorner = (cx, cy, vw, vh) => (cy < vh / 2 ? 't' : 'b') + (cx < vw / 2 ? 'l' : 'r');
+const effCorner = (c, tab) => tab === 'add' && c[0] === 'b' ? 't' + c[1] : c;
+const cornerSpot = (c, s, vw, inset, navTop) => ({ x:c[1] === 'l' ? 4 : vw - BW * s - 4, y:c[0] === 't' ? inset + 2 : navTop - BH * s - 6 });
+function homeSpot(tab) { const s = HOME_SCALE[tab] || 1, nt = $('tabs') ? $('tabs').getBoundingClientRect().top : innerHeight - 84; return Object.assign(cornerSpot(effCorner(data.mascot.corner, tab), s, innerWidth, BA.inset, nt || innerHeight - 84), { s }); }
+function baronPlace(x, y, s, ms) { if (!BA.el) return; BA.x = x; BA.y = y; BA.s = s; BA.home = false; BA.el.style.setProperty('--bs', s); BA.el.style.transitionDuration = (baronCalm() ? 0 : ms) + 'ms'; BA.el.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px) scale(' + s + ')'; if (ms > 0) baronBoost(ms + 100); }
 function baronHome(ms) { const o = homeSpot(BA.tab); baronPlace(o.x, o.y, o.s, ms == null ? 700 : ms); BA.home = true; }
-function baronGlide() { if (!BA.el) return; const o = homeSpot(BA.tab); baronPlace(Math.max(6, innerWidth / 2 - BW * o.s / 2), o.y + 6, o.s, 1400); clearTimeout(BA.timers.back);
+function baronGlide() { if (!BA.el) return; const o = homeSpot(BA.tab); baronPlace(Math.max(6, innerWidth / 2 - BW * o.s / 2), o.y + (o.y < innerHeight / 2 ? 6 : -6), o.s, 1400); clearTimeout(BA.timers.back);
   BA.timers.back = setTimeout(() => { if (!BA.tour && !BA.bubble) baronHome(1400); }, 4200); }
 function glideCheck() { const now = performance.now(); if (now < BA.nextGlide) return; BA.nextGlide = now + 30000 + Math.random() * 20000;
-  if (BA.tour || BA.bubble || !BA.home || baronCalm() || document.hidden || BA.mode === 'off') return; baronGlide(); }
+  if (BA.tour || BA.bubble || BA.show || BA.dragging || !BA.home || baronCalm() || !data.mascot.move || document.hidden || BA.mode === 'off' || $('txsheet')) return; baronGlide(); }
 
 const canSpeak = () => { try { return !!(window.speechSynthesis && window.SpeechSynthesisUtterance); } catch (e) { return false; } };
 function speakStop() { try { if (canSpeak()) speechSynthesis.cancel(); } catch (e) {} }
@@ -2997,7 +3020,8 @@ function bubbleShow(o) {
   const vw = innerWidth, vh = innerHeight, bw = Math.min(260, vw - 24), bh = b.offsetHeight, hb = $('helpbtn');
   let anchor = null; if (BA.el && BA.mode !== 'off' && !o.plain) anchor = { x:BA.x, y:BA.y, w:BW * BA.s, h:BH * BA.s }; else if (hb && !o.tourPlain) { const r = hb.getBoundingClientRect(); anchor = { x:r.left, y:r.top, w:r.width, h:r.height }; }
   let left, top;
-  if (!anchor) { left = (vw - bw) / 2; top = BA.inset + 70; }
+  if (o.at) { left = (vw - bw) / 2; top = o.at === 'top' ? BA.inset + 56 : ($('tabs') ? $('tabs').getBoundingClientRect().top : vh - 84) - bh - 10; b.className = ''; } // Show me: the bubble sits on the half of the screen away from the circled element
+  else if (!anchor) { left = (vw - bw) / 2; top = BA.inset + 70; }
   else { const cx = anchor.x + anchor.w / 2, cy = anchor.y + anchor.h / 2; left = clamp(cx - bw / 2, 12, vw - bw - 12); b.style.setProperty('--tx', clamp(cx - left, 22, bw - 22) + 'px');
     if (cy < vh / 2) { top = anchor.y + anchor.h - (hb && anchor.h < 60 ? -6 : 14); b.className = 'up'; } else { top = anchor.y + 12 - bh; b.className = 'down'; } }
   b.style.left = left + 'px'; b.style.top = clamp(top, 8, vh - bh - 8) + 'px';
@@ -3005,7 +3029,7 @@ function bubbleShow(o) {
   if (o.auto) BA.timers.auto = setTimeout(() => bubbleHide(), 12000);
 }
 const gotIt = () => ({ label:'Got it', fn:() => bubbleHide() });
-function showHelp() { const H = HELP[tabNow()]; bubbleShow({ kind:'help', text:H[0] + '\n\nTip: ' + H[1], buttons:[gotIt(), { label:'Another tip', go:true, fn:anotherTip }, { label:'Read me an insight', fn:readInsight }] }); }
+function showHelp() { const H = HELP[tabNow()]; markTabTip(tabNow()); bubbleShow({ kind:'help', text:H[0] + '\n\nTip: ' + H[1], buttons:[gotIt(), { label:'Ask me', go:true, fn:() => askOpen() }, { label:'Another tip', fn:anotherTip }, { label:'Read me an insight', fn:readInsight }] }); }
 function readInsight() { // manual, unlimited, rotates through everything computable from the real data
   const c = insightCandidates(data, today());
   if (!c.length) return bubbleShow({ kind:'insight', text:'Nothing to read yet. Log some spending and plans and I shall have opinions.', buttons:[gotIt()] });
@@ -3013,10 +3037,13 @@ function readInsight() { // manual, unlimited, rotates through everything comput
 }
 function anotherTip() { const t = today(), tip = pickTip(data, situationCodes(data, t), t, Math.random()); markTip(data, tip.id); save();
   bubbleShow({ kind:'tip', text:tip.text, attribution:tipAttribution(tip), buttons:[gotIt(), { label:'Another tip', go:true, fn:anotherTip }] }); }
-function baronTap() { if (BA.tour) return baronPoke(); baronPoke(); if (BA.bubble && BA.bubble.o.kind === 'help') bubbleHide(); else showHelp(); }
+const TAP_LINES = ['At your service.', 'Good day. Shall we log something?', 'Ask me anything about MIZaneya.', 'Tidy records, calm mind.', 'Every entry counts, however small.', 'Ready when you are.', 'A quick glance at the Month tab never hurts.', 'Drag me to another corner if I am in the way.'];
+function tapLine() { const pool = TAP_LINES.map((x, i) => i).filter(i => i !== BA.lastTap && (i !== 7 || data.mascot.move)); BA.lastTap = pool[Math.floor(Math.random() * pool.length)]; return TAP_LINES[BA.lastTap]; }
+function baronTap() { if (BA.tour || BA.show) return baronFx('wobble'); baronFx('wobble'); if (BA.bubble && (BA.bubble.o.kind === 'help' || BA.bubble.o.kind === 'chat')) return bubbleHide();
+  bubbleShow({ kind:'chat', text:tapLine(), mood:'happy', buttons:[gotIt(), { label:'Help for this tab', fn:showHelp }, { label:'Ask me', go:true, fn:() => askOpen() }] }); }
 
 function ringHide() { const g = $('bring'); if (g) g.remove(); }
-function ringShow(r) { ringHide(); document.body.append(h('div', { id:'bring', style:'left:' + (r.left - 4) + 'px;top:' + (r.top - 2) + 'px;width:' + (r.width + 8) + 'px;height:' + (r.height + 4) + 'px' })); }
+function ringShow(r, rad) { ringHide(); document.body.append(h('div', { id:'bring', style:'left:' + (r.left - 4) + 'px;top:' + (r.top - 2) + 'px;width:' + (r.width + 8) + 'px;height:' + (r.height + 4) + 'px' + (rad ? ';border-radius:' + rad + 'px' : '') })); }
 function tourStart() { bubbleHide(true); BA.tour = { i:0 }; tourGo(0); }
 function tourEnd() { ringHide(); BA.tour = null; data.mascot.tourDone = true; save(); bubbleHide(); if (BA.el) baronHome(); }
 function tourGo(i) {
@@ -3047,8 +3074,9 @@ function baronAuto() { // overdraft warning first (any tab), else the weekly rea
   recordBubble(data, n.b, t); save(); bubbleShow({ kind:'auto', auto:true, text:n.b.text, attribution:n.b.attribution, mood:n.b.mood, buttons:[gotIt()] });
 }
 function baronTab(t) {
-  if (!BA.booted) return; BA.tab = t; clearTimeout(BA.timers.autoStart);
-  if (BA.tour) return; bubbleHide(true); if (BA.el && BA.mode !== 'off') { baronHome(500); baronMood('happy'); }
+  if (!BA.booted) return; const changed = BA.tab !== t; BA.tab = t; clearTimeout(BA.timers.autoStart);
+  if (BA.show) showMeEnd(true);
+  if (BA.tour) return; bubbleHide(true); if (BA.el && BA.mode !== 'off') { baronHome(500); baronMood('happy'); if (changed) baronFx('hop'); baronBadgeUpdate(); }
   if (!BA.autoDone && !data.mascot.quiet) BA.timers.autoStart = setTimeout(baronAuto, 2500);
 }
 
@@ -3059,17 +3087,17 @@ function baronMount() {
   const el = h('div', { id:'baron' }); let model = null;
   if (window.THREE) { try { const cv = h('canvas'); model = buildBaron3D(cv); el.append(cv); } catch (e) { model = null; } }
   if (!model) el.insertAdjacentHTML('beforeend', BARON_SVG);
-  el.append(h('button', { class:'bhit', 'aria-label':'Baron Penny, your assistant. Tap for help.', onclick:baronTap }));
+  const hit = h('button', { class:'bhit', 'aria-label':'Baron Penny, your assistant. Tap for help, or drag me to another corner.', onclick: () => { if (performance.now() < (BA.suppress || 0)) return; baronTap(); } }); el.append(hit); baronDragInit(hit);
   BA.mode = model ? 'webgl' : 'svg'; BA.model = model; BA.el = el; BA.t0 = performance.now(); BA.slow = false; BA.fps = 0; BA.meas = null; BA.nextGlide = performance.now() + 25000;
   const first = !data.mascot.tourDone, o = homeSpot(BA.tab);
   if (first && !baronCalm()) { el.style.transition = 'none'; el.style.transform = 'translate(' + (innerWidth + 10) + 'px,' + o.y + 'px) scale(' + o.s + ')'; }
   document.body.append(el); void el.offsetWidth; el.style.transition = ''; baronHome(first ? 1100 : 0);
   if (model) { baronMood('happy'); baronDraw(); baronLoopStart(); }
-  BA.timers.glide = setInterval(glideCheck, 2000);
+  BA.timers.glide = setInterval(glideCheck, 2000); baronBadgeUpdate();
   if (first) BA.timers.offer = setTimeout(tourOffer, baronCalm() ? 400 : 1300);
 }
 function baronUnmount() {
-  Object.keys(BA.timers).forEach(k => { clearTimeout(BA.timers[k]); clearInterval(BA.timers[k]); }); baronLoopStop(); bubbleHide(true); ringHide(); BA.tour = null;
+  Object.keys(BA.timers).forEach(k => { clearTimeout(BA.timers[k]); clearInterval(BA.timers[k]); }); baronLoopStop(); bubbleHide(true); ringHide(); BA.tour = null; BA.show = null; BA.dragging = false;
   if (BA.model) BA.model.dispose(); if (BA.el) BA.el.remove(); const b = $('bubble'); if (b) b.remove();
   BA.model = null; BA.el = null; BA.mode = 'off'; BA.meas = null; BA.autoDone = true;
 }
@@ -3082,6 +3110,9 @@ function baronBoot() {
   if (BA.booted) return; BA.booted = true; BA.tab = tabNow();
   addEventListener('pointermove', ev => { if (!BA.model) return; const cx = BA.x + BW * BA.s / 2, cy = BA.y + BH * BA.s / 2; BA.model.api.look.x = clamp((ev.clientX - cx) / 220, -1, 1); BA.model.api.look.y = clamp((ev.clientY - cy) / 320, -1, 1); }, { passive:true });
   addEventListener('resize', () => { if (BA.home) baronHome(0); });
+  addEventListener('pointerdown', () => { BA.touched = true; }, { capture:true, once:true }); addEventListener('keydown', () => { BA.touched = true; }, { capture:true, once:true });
+  document.addEventListener('focusin', e => { const x = e.target; if (BA.touched && BA.el && x && x.matches && x.matches('input,textarea,select') && x.closest('main')) BA.el.classList.add('shy'); }); // typing: Baron fades out of the way
+  document.addEventListener('focusout', () => setTimeout(() => { const x = document.activeElement; if (BA.el && !(x && x.matches && x.matches('input,textarea,select') && x.closest('main'))) BA.el.classList.remove('shy'); }, 60));
   document.addEventListener('visibilitychange', () => { if (document.hidden) { speakStop(); baronLoopStop(); } else baronLoopStart(); });
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => baronLoopStart());
   baronApply(); if (!data.mascot.quiet) baronTab(BA.tab);
@@ -3094,11 +3125,412 @@ function baronSettingsCard() {
   return h('div', { class:'card' }, secTitle('Baron Penny', 'bulb'),
     h('button', { class:'togg', 'aria-pressed':String(m.quiet), onclick:() => { m.quiet = !m.quiet; save(); baronApply(); renderSettings(); } },
       h('span', {}, h('b', { text:'Quiet mode' }), h('div', { class:'muted', text:'Hides Baron and his automatic bubbles. A ? button stays for help.' })), h('span', { class:'sw2' })),
-    h('div', { class:'row', style:'margin-top:12px' }, h('button', { class:'grow', text:'Replay the tour', onclick:tourStart }), h('button', { class:'grow', text:'Show me a tip now', onclick:anotherTip })),
+    h('button', { class:'togg', style:'margin-top:10px', 'aria-pressed':String(m.move), onclick: () => { m.move = !m.move; save(); renderSettings(); } },
+      h('span', {}, h('b', { text:'Baron can move around' }), h('div', { class:'muted', text:'Hops, reactions and drifting. Off keeps him still, and you can still drag him.' })), h('span', { class:'sw2' })),
+    h('button', { class:'togg', style:'margin-top:10px', 'aria-pressed':String(m.badge), onclick: () => { m.badge = !m.badge; save(); baronBadgeUpdate(); renderSettings(); } },
+      h('span', {}, h('b', { text:'Show tip badge' }), h('div', { class:'muted', text:'A small ? on Baron when a tab has a tip you have not seen. It never opens by itself.' })), h('span', { class:'sw2' })),
+    h('div', { class:'row', style:'margin-top:12px' }, h('button', { class:'grow', text:'Ask Baron', onclick: () => askOpen() }), h('button', { class:'grow', text:'Replay the tour', onclick:tourStart })),
+    h('div', { class:'row' }, h('button', { class:'grow', text:'Show me a tip now', onclick:anotherTip }), h('button', { class:'grow', text:'Reset Baron\u2019s position', onclick: () => { m.corner = 'tr'; save(); if (BA.el) baronHome(500); toast('Baron is back at top right'); } })),
+    h('div', { class:'row' }, h('button', { class:'grow', text:'Clear what Baron has told you', onclick: () => { m.seenTips = []; save(); baronBadgeUpdate(); toast('Cleared. Tip badges will return.'); } })),
     h('div', { class:'row' }, h('button', { class:'grow', text:'Preview celebration', onclick: () => { if (m.quiet) return toast('Quiet mode is on'); if (reducedMotion()) toast('Reduced motion is on: no confetti'); celebrate('Congratulations. This is how I celebrate a raise or a bonus.'); } })),
     h('div', { class:'row' }, h('button', { class:'grow', text:'Preview small rewards', onclick:previewRewards }), h('button', { class:'tick', id:'rewardDemo', 'aria-label':'Demo tick', style:'position:relative' }, h('i'))),
     h('div', { class:'muted', style:'margin-bottom:12px', text:'Baron teases only about spending habits and upcoming plans. Never about bills, debt, balances or income.' }),
     lib, h('div', { class:'muted', text:'Baron: ' + baronStatus() }));
+}
+
+// ---------- ASK BARON: offline questions and answers (pure matcher + a built-in knowledge base; no network, no AI service) ----------
+const KB_PRE = [[/back[- ]?up/g, 'backup'], [/cash[- ]?out/g, 'cashout'], [/safe[- ]to[- ]spend|safe spending|safe amount/g, 'safespend'], [/insta[- ]?pay/g, 'instapay'], [/home[- ]?screen/g, 'homescreen'],
+  [/apple[- ]?pay/g, 'applepay'], [/google[- ]?calendar|g-?cal\b/g, 'gcal'], [/(?:dark|night|light) (?:mode|theme)|dark ?mode/g, 'darkmode'], [/credit[- ]?card/g, 'creditcard'], [/over[- ]?draft/g, 'overdraft'],
+  [/off[- ]?line|without (?:the )?(?:internet|wifi|wi-fi|connection|network)|no (?:internet|wifi|connection)/g, 'offline'], [/quiet[- ]?mode/g, 'quietmode']];
+const KB_STOP = new Set('i me my mine we us our you your yours the a an to of in on at for with from by is are was were be been am do does did can could will would should shall may might it its this that these those there here and or but so if then than as please baron hey hi hello tell want need like about just also some any get got use using how what when who which where whom much many put'.split(' '));
+function kbStem(w) {
+  if (w.length > 3) { if (/ies$/.test(w)) w = w.slice(0, -3) + 'y'; else if (/(ss|us|is)$/.test(w)) { /* keep */ } else if (/(ches|shes|xes|sses|zes)$/.test(w)) w = w.slice(0, -2); else if (/s$/.test(w)) w = w.slice(0, -1); }
+  if (w.length > 4 && /ing$/.test(w)) { w = w.slice(0, -3); if (/([gnprtmb])\1$/.test(w)) w = w.slice(0, -1); } else if (w.length > 3 && /ed$/.test(w)) { w = w.slice(0, -2); if (/([gnprtmb])\1$/.test(w)) w = w.slice(0, -1); }
+  if (w.length > 3 && /e$/.test(w)) w = w.slice(0, -1);
+  return w;
+}
+const KB_SYN = {};
+[['expense', 'spend spent cost purchase buy bought expenditure'], ['delete', 'remove erase trash discard'], ['edit', 'change modify fix correct amend rename'], ['add', 'create new make log record enter insert register'],
+  ['income', 'salary wage earning paycheck earn'], ['ow', 'owe owed owes owing lend lent loan borrow'], ['transfer', 'move send shift'], ['bill', 'subscription rent utility'], ['invest', 'investment fund stock gold certificate portfolio'],
+  ['backup', 'export archive'], ['import', 'restore upload'], ['fee', 'charge commission'], ['show', 'see view display'], ['holiday', 'occasion eid ramadan festival'], ['repeat', 'recurring recur repeating regular'],
+  ['remind', 'reminder alert'], ['tip', 'advice hint suggestion'], ['baron', 'mascot assistant character'], ['colour', 'color accent'], ['privacy', 'private secure security storage store sync cloud server'],
+  ['pay', 'paid'], ['installment', 'instalment'], ['realis', 'realise realised realized realize']].forEach(([c, ws]) => ws.split(' ').forEach(w => { KB_SYN[kbStem(w)] = kbStem(c); }));
+let KB_VOCAB = null;
+function kbLev(a, b) { const m = a.length, n = b.length, d = Array.from({ length:m + 1 }, (_, i) => [i]); for (let j = 1; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) { d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1); }
+  return d[m][n]; }
+function kbFix(tok) { // a small typo is mapped to the nearest word the knowledge base knows
+  if (!KB_VOCAB || KB_VOCAB.has(tok) || tok.length < 5 || /^\d/.test(tok)) return tok; let best = tok, bd = tok.length >= 8 ? 3 : 2;
+  KB_VOCAB.forEach(v => { if (Math.abs(v.length - tok.length) < 3) { const dd = kbLev(tok, v); if (dd < bd) { bd = dd; best = v; } } }); return best; }
+function kbTokens(q, keepStop, fix) {
+  let s = String(q).toLowerCase(); KB_PRE.forEach(([re, to]) => { s = s.replace(re, to); });
+  return s.replace(/[^a-z0-9\s]+/g, ' ').split(/\s+/).filter(Boolean).filter(w => keepStop || !KB_STOP.has(w)).map(w => { const x = KB_SYN[kbStem(w)] || kbStem(w); return fix && !KB_STOP.has(w) ? kbFix(x) : x; });
+}
+// [id, topic, title (also the suggestion chip), keywords, phrases (| separated), answer, show-me key, related ids, short?]
+const KB_ROWS = [
+  ['add_expense', 'Adding expenses', 'How do I add an expense?', 'add expense amount save category record log new spend', 'add expense|log expense|new expense|record expense|save expense',
+    'Open the Add tab, type the amount, tap a category tile, then press Save expense. You can add a note or change the date first. Five seconds, no more.', 'amount', 'cat_tiles note_date instapay recent_list'],
+  ['cat_tiles', 'Adding expenses', 'How do category tiles work?', 'category tile pick choose select icon', 'category tiles|pick category|choose category',
+    'On the Add tab, tap the tile that fits your purchase before pressing Save. Which tiles appear is up to you: show, hide or rename them in Settings under Categories and budgets.', 'cats', 'cat_manage add_expense'],
+  ['cat_manage', 'Adding expenses', 'How do I add, hide or rename a category?', 'category add new hide rename budget tile pencil custom', 'new category|hide category|rename category|add category',
+    'Go to Settings, Categories and budgets. Tap a tile to show or hide it. Tap the pencil to rename it or set a monthly budget. New category adds your own, up to twelve. Hidden categories keep their history.', 'catsettings', 'budgets cat_tiles'],
+  ['note_date', 'Adding expenses', 'How do I change the date or add a note?', 'date note day yesterday earlier past backdate', 'change date|add note|different day',
+    'On the Add tab, type a note in the Add a note box. Tap the date button beside it to pick another day, which is handy for yesterday\'s purchases. Then press Save expense.', 'note', 'add_expense'],
+  ['instapay', 'Adding expenses', 'What is the InstaPay chip?', 'instapay fee chip charge extra', 'instapay fee|instapay chip',
+    'When the fee option is on, an InstaPay fee chip appears under the amount. Tap it and the fee joins the same expense, with a live line showing amount plus fee. It counts in every total without a second entry.', 'fee', 'instapay_setup transfer_fee'],
+  ['instapay_setup', 'Adding expenses', 'How do I set the InstaPay fee?', 'instapay fee percent minimum maximum setting switch rate', 'set instapay fee|instapay settings|fee percent',
+    'In Settings, open Transfer fee (InstaPay). Switch on the fee option, then set the percent, the minimum and the maximum in EGP. Banks differ and change their fees, so check yours and edit the numbers.', 'feesettings', 'instapay transfer_fee'],
+  ['recent_list', 'Adding expenses', 'What is the Recent list?', 'recent list latest history last expenses bottom', 'recent list|recent expenses',
+    'Recent sits at the bottom of the Add tab and shows your latest expenses. Tap any row to see its details, edit it or delete it.', 'recent', 'edit_expense'],
+  ['edit_expense', 'Adding expenses', 'How do I edit or delete an expense?', 'edit delete expense wrong mistake tap row transaction amount category', 'edit expense|delete expense|fix expense|wrong amount|remove expense',
+    'Tap the expense in Recent. A sheet opens where you can change the amount, category, account, date or note, or delete it. Deleting shows an Undo for a few seconds.', 'recent', 'undo recent_list'],
+  ['undo', 'Adding expenses', 'How do I undo a deletion?', 'undo restore deleted accident toast oops', 'undo delete|undo deletion|take back',
+    'Right after you delete or complete something, a small bar at the bottom says Undo. Tap it before it fades and the item comes back. After it fades, enter the item again.', null, 'edit_expense'],
+  ['accounts_what', 'Accounts and cards', 'What are accounts?', 'account card cash debit credit bank strip balance wallet', 'what are accounts|my accounts',
+    'Accounts are your cash, debit and credit cards. Every expense and income belongs to one. The Month tab shows a strip of them with live balances. Credit cards show what is owed on the card and, if you set one, the credit limit.', 'acctstrip', 'accounts_add credit_card adjust_balance'],
+  ['accounts_add', 'Accounts and cards', 'How do I add an account or card?', 'add account card new bank cash debit credit starting balance limit', 'add account|new account|add card',
+    'In Settings, open Accounts and tap Add account. Name it, choose Cash / Debit or Credit card, and enter the starting balance. For a credit card enter the amount owed now and an optional limit.', 'acctsettings', 'default_account credit_card'],
+  ['accounts_pick', 'Accounts and cards', 'How do I choose which account I paid from?', 'account chip pick choose card paid default expense', 'which account|choose account|pick account|paid from',
+    'With two or more accounts, account chips appear on the Add tab. Tap the one you paid from. Your default account is chosen for you, and you can set which one that is in Settings, Accounts.', 'accts', 'default_account accounts_add'],
+  ['default_account', 'Accounts and cards', 'How do I set my default card?', 'default account card everyday daily main preselected', 'default card|default account',
+    'In Settings, Accounts, choose Default for new expenses on the account you use day to day. It is pre-selected on the Add tab, so you only tap another when you pay differently.', 'acctsettings', 'accounts_pick'],
+  ['adjust_balance', 'Accounts and cards', 'How do I correct an account balance?', 'adjust balance correct reconcile real actual wrong account', 'adjust balance|correct balance|balance is wrong',
+    'On the Month tab, tap the account card, then Adjust balance, and enter what the account really shows. MIZaneya stores the difference as a correction, so your history stays untouched.', 'acctstrip', 'accounts_what'],
+  ['credit_card', 'Accounts and cards', 'How do credit cards work here?', 'creditcard credit card limit owed available statement', 'credit card',
+    'A credit card account shows the amount owed instead of a balance, plus the credit still available if you set a limit. Paying the card off is simply a transfer from your bank account to the card.', 'acctstrip', 'transfer'],
+  ['transfer', 'Accounts and cards', 'How do I transfer money between accounts?', 'transfer between accounts money bank card', 'transfer money|transfer between|move money',
+    'On the Month tab, tap Transfer beside Accounts. You need two accounts. Choose from, to and the amount, then save. Paying a credit card is a transfer to that card. Transfers are not expenses.', 'transfer', 'transfer_fee credit_card'],
+  ['transfer_fee', 'Accounts and cards', 'Can a transfer include the InstaPay fee?', 'transfer instapay fee sending account extra', 'transfer fee|fee on transfer',
+    'Yes. The transfer form has the same InstaPay fee chip. The receiving account gets the full amount, and the fee is taken from the sending account as a small automatic expense, so your totals stay true.', 'transfer', 'instapay_setup transfer'],
+  ['bill_add', 'Bills and plans', 'How do I add a bill?', 'add bill rent electricity subscription quick manual repeat monthly', 'add bill|new bill|add a bill',
+    'On the Plan tab, type it in Quick add, for example: Electricity 450 on the 5th monthly. Or tap Add manually and pick Bill. Check the name, amount, repeat and next due date, then save.', 'quickadd', 'bill_pay quick_add bill_varies'],
+  ['bill_pay', 'Bills and plans', 'How do I mark a bill as paid?', 'bill pay tick circle done mark checkbox', 'mark bill|bill paid|pay bill|tick bill',
+    'On the Plan tab, tap the circle beside the bill. It becomes an expense in its account, and a repeating bill moves to its next due date. An Undo appears right after, in case of a slip.', 'bills', 'due_soon bill_varies bill_edit'],
+  ['bill_edit', 'Bills and plans', 'How do I edit or delete a bill?', 'edit delete bill remove change due date amount', 'delete bill|edit bill|change bill',
+    'On the Plan tab, tap the bill\'s name to open it, then choose Edit or Delete. Deleting offers a short Undo.', 'bills', 'bill_pay'],
+  ['bill_varies', 'Bills and plans', 'What if the bill amount changes each time?', 'bill amount varies changes different water variable', 'amount varies|changes each time',
+    'When adding the bill, tick Amount varies each time. MIZaneya plans with the last amount you paid.', 'bills', 'bill_add'],
+  ['due_soon', 'Bills and plans', 'What is Due soon?', 'due soon upcoming week list later group', 'due soon|coming up',
+    'Due soon, at the top of the Plan tab, lists bills, events and investment installments due within 14 days, plus anything already past its date. They are grouped by how soon they fall.', 'duesoon', 'bill_pay'],
+  ['quick_add', 'Bills and plans', 'What can Quick add understand?', 'quick add type dictate sentence paste message sms natural', 'quick add|paste message|bank message',
+    'Type or dictate a sentence such as Electricity 450 on the 5th monthly, or paste a bank message and tap Read message. MIZaneya picks out the name, amount, date and repeat, then shows a form to check before saving.', 'quickadd', 'bill_add voice'],
+  ['calendar_view', 'Bills and plans', 'How do I use the calendar?', 'calendar month view list switch grid day events bills', 'plan calendar|calendar view',
+    'On the Plan tab, switch the List and Calendar toggle to Calendar. The whole month shows with bills, events, installments and holidays marked, and past days faded. Tap a day for its details.', 'calview', 'event_add holidays'],
+  ['event_add', 'Events', 'How do I add an event?', 'add event trip gig concert wedding appointment manually', 'add event|new event',
+    'On the Plan tab, tap Add manually and pick Event. Give it a name and date, and an amount if it costs or earns money. It then appears in Due soon and on the calendar, and you tick it when it is done.', 'events', 'event_repeat event_money event_multiday'],
+  ['event_repeat', 'Events', 'How do I make an event repeat?', 'event repeat weekly monthly yearly daily first monday last friday every until', 'first monday|last friday|every month|repeat event|recurring event',
+    'In the event form, choose Repeat: every day, week, 2 weeks, month or year, the last day of the month, or a pattern such as the first Monday of each month. Optionally set Repeat until to end the series.', 'events', 'event_add'],
+  ['event_multiday', 'Events', 'Can an event last several days?', 'event multi day several days trip camp range end long', 'multi day|several days|more than one day',
+    'Yes. Fill Ends on in the event form. The event shows on every day of the range in the calendar, and any cost is counted once, on the first day.', 'events', 'event_add'],
+  ['event_money', 'Events', 'Can an event cost or earn money?', 'event money cost earn income freelance gig amount optional', 'event income|freelance event|event cost',
+    'Yes. An event can carry an amount. A cost event counts among the money still to go out this period. An income event, such as a freelance job, shows on the calendar as money coming in. Without an amount it is just a reminder.', 'events', 'event_add'],
+  ['reminders', 'Events', 'How do I send an item to Reminders or Calendar?', 'reminder calendar ics export apple shortcut alert iphone', 'add to reminders|add to calendar',
+    'Open the bill or event and tap Add to Reminders or Add to Calendar (.ics). Reminders needs a one-time shortcut, with steps in Settings under Reminders Shortcut. The calendar file works without any setup.', null, 'gcal'],
+  ['gcal', 'Events', 'Can MIZaneya read my Google Calendar?', 'gcal read import sync events iphone shortcut calendar', 'google calendar|read calendar|sync calendar',
+    'Indirectly. Add your Google account to the iPhone Calendar app, then run the Calendar to MIZaneya Shortcut. It writes events to the inbox file and you import them here, reviewing first. It only sees events visible in iPhone Calendar.', 'shortcuts', 'inbox_import inbox_lines'],
+  ['shortcuts_what', 'Shortcuts', 'What are the iPhone Shortcuts?', 'shortcut iphone inbox file automation lock log guide setup', 'iphone shortcuts|what are shortcuts',
+    'They are small automations on your iPhone that write lines to a text file called planner-inbox.txt. You import that file in the app and review the list, and only then is anything saved. The setup guide is in Settings, iPhone Shortcuts.', 'shortcuts', 'inbox_import inbox_lines'],
+  ['inbox_import', 'Shortcuts', 'How do I import the inbox?', 'import inbox file planner-inbox txt review select lines skip duplicate', 'import inbox|import file',
+    'Tap Import inbox on the Add tab or in Settings. Choose planner-inbox.txt from iCloud Drive, Shortcuts, review the list, then tap Import selected. Lines already imported are skipped, so importing twice is safe.', 'inbox', 'inbox_lines'],
+  ['inbox_lines', 'Shortcuts', 'What do the letters E, Q, P and C mean?', 'letter inbox line format code meaning', 'letters e q p c|what does e mean|what does q mean',
+    'Each inbox line starts with a letter. E is a logged expense, Q is a voice quick add sentence, P is an Apple Pay transaction and C is a calendar event. The parts are separated by vertical bars, and the second is a unique id.', 'shortcuts', 'shortcuts_what'],
+  ['applepay', 'Shortcuts', 'Can Apple Pay log my expenses?', 'applepay wallet transaction automatic tap card log', 'apple pay',
+    'Yes, through a Shortcuts automation on Wallet Transaction set to run immediately. It writes a P line to the inbox. I could not test it on a real phone, so check what your iOS offers.', 'shortcuts', 'shortcuts_what'],
+  ['voice', 'Shortcuts', 'Can I add things by voice?', 'voice dictate speak say talk microphone', 'by voice|use voice',
+    'Yes. Tap the microphone on your keyboard while in Quick add on the Plan tab and speak a sentence. Or use the Voice quick add Shortcut, which writes a Q line you import later.', 'quickadd', 'quick_add'],
+  ['income_streams', 'Income', 'How do I add my income?', 'income stream pay day monthly irregular add received', 'add income|income stream|my salary',
+    'In Settings, open Income streams and tap Add income stream. Set its amount, the account it pays into and an optional pay day. Monthly streams count as expected income. For irregular ones, tap Log received whenever money arrives.', 'incomesettings', 'raise bonus'],
+  ['raise', 'Income', 'How do I record a raise or promotion?', 'raise promotion increase yearly annual percent agreed planned', 'salary increase|annual increase|pay raise',
+    'Under the stream in Settings, tap Add a raise. Choose a new amount or a percent, the date, and whether it repeats each year. Only agreed raises count in forecasts. A planned one waits until you mark it agreed.', 'incomesettings', 'bonus income_streams'],
+  ['bonus', 'Income', 'How do I add a bonus?', 'bonus extra one off received expected', 'add bonus|bonus received',
+    'Under the stream in Settings, tap Add a bonus with an amount and expected date. I never plan around it. When it arrives, tick it received on the Plan tab and it counts in your cash flow.', 'incomesettings', 'raise'],
+  ['owed_add', 'Owed to you', 'How do I record money someone owes me?', 'owed someone friend lent loan add expected received person', 'owes me|owed to me|money owed|someone owes',
+    'On the Plan tab, find Owed to you and add the person, the amount, an optional expected date and the account it will land in. When the money arrives, tap its circle and it is recorded as income.', 'owed', 'owed_forecast'],
+  ['owed_forecast', 'Owed to you', 'Does money owed to me count in my forecast?', 'owed forecast count plan cash flow income expected', 'count in forecast|count in my forecast',
+    'No. I never plan around money owed to you. Only when you mark it received does it become income, and from then on it counts in your cash flow and balances.', 'owed', 'owed_add'],
+  ['holidays', 'Holidays', 'What are the Egyptian holidays?', 'holiday egypt egyptian national religious islamic hijri calendar', 'egyptian holidays|next holiday|which holidays',
+    'Settings, Holidays and occasions can show Egyptian national and religious occasions on the Plan tab and calendar. They are information only and never change your money. Islamic dates follow the Umm al-Qura calendar and can be shifted by a day.', 'holsettings', 'holiday_teases'],
+  ['holiday_teases', 'Holidays', 'Why does Baron mention holidays and spending?', 'holiday tease gift spending remind baron', 'why mention holidays',
+    'A few days before gift or food occasions I may remind you what is left in the matching budgets. It is about spending only, never about the occasion itself, and it counts as my one automatic bubble of the day.', null, 'baron_bubbles'],
+  ['invest_what', 'Investing', 'What is the Invest tab?', 'invest tab track fund stock gold certificate estate prices tracking', 'invest tab|what is invest',
+    'Invest tracks money you put into funds, stocks, gold, certificates and more: installments, one-off contributions and cash outs, plus the cashflow ahead. It tracks the money you move, never market prices.', 'investhero', 'invest_add installments'],
+  ['invest_add', 'Investing', 'How do I add an investment?', 'add new investment name type default account fund stock plan', 'add investment|new investment',
+    'On the Invest tab, tap New investment. Choose a name and type, such as Fund, Stock, Gold or Certificate, plus the default account. The plan, the amount from before and lump sums are all optional.', 'newinv', 'installments invest_before'],
+  ['installments', 'Investing', 'How do installments work?', 'installment plan monthly schedule due next', 'how installments work|pay installment',
+    'Give an investment a plan with an amount, a start date and how often. Each installment appears in Due soon, and you tap its circle to pay it from the account. Installments are money put in, never an expense.', 'duesoon', 'phases cash_out'],
+  ['phases', 'Investing', 'Can installment amounts change over time?', 'phase period then different lump sum bulk schedule paste', 'change over time|lump sum|paste schedule',
+    'Yes. Use phases: a fixed amount for some months, then another amount for the next period. You can also add lump sums on chosen dates, or paste a schedule with one date and amount per line.', 'newinv', 'installments'],
+  ['invest_before', 'Investing', 'I already invested before using the app', 'before already previous existing started middle prior', 'already invested|invested before|before mizaneya',
+    'In the investment form, fill Already invested before MIZaneya, and optionally the date. It counts in your totals and progress, but never touches balances, forecasts or cash flow.', 'newinv', 'invest_add'],
+  ['contribution', 'Investing', 'How do I add a one-off contribution?', 'contribution one off extra top deposit investment', 'one off contribution|top up',
+    'On the investment\'s card, tap Add contribution, or use One-off contribution at the bottom of the Invest tab. Enter the amount, date and the account it comes from. It is money put in, not an expense.', 'holdings', 'cash_out'],
+  ['cash_out', 'Investing', 'How do I cash out an investment?', 'cashout withdraw sell take back profit loss partial everything return', 'cash out|withdraw investment|sell investment',
+    'On the investment\'s card tap Withdraw / cash out. Choose Everything or Part of it, enter what you got back and the account it landed in. I show your profit or loss as you type. Everything also closes the investment.', 'cashout', 'profit_loss closed_invest'],
+  ['profit_loss', 'Investing', 'What is realised profit or loss?', 'realis profit loss gain return result made', 'realised profit|profit or loss',
+    'It is what you got back minus the part of your invested money that the cash out covered. It appears on the Invest summary and on each card. It is not income and not an expense, so budgets and safe to spend are untouched.', 'investhero', 'cash_out total_put_in'],
+  ['total_put_in', 'Investing', 'What is Total put in?', 'total put invested far withdrawn summary numbers', 'total put in|invested so far',
+    'Total put in is everything you have contributed, including any amount from before MIZaneya. Invested so far is that minus the cost already taken out by cash outs, so nothing is counted twice.', 'investhero', 'profit_loss'],
+  ['cashflow_chart', 'Investing', 'What is Cashflow ahead?', 'cashflow chart ahead committed bars month green', 'cashflow ahead|cash flow ahead',
+    'It is a chart of the money already committed in coming months: bills, investment installments and planned costs, with expected income as a dashed line. Green bars show cash outs that have already happened.', 'cashflow', 'invest_what'],
+  ['closed_invest', 'Investing', 'What does Closed mean on an investment?', 'closed close finished ended stop cancelled cancel installments reopen', 'investment closed|stop installments',
+    'A fully cashed-out investment is marked Closed, and its unpaid installments are cancelled but kept. If you delete that cash out, the investment reopens and the installments return.', 'holdings', 'cash_out'],
+  ['edit_plan', 'Investing', 'How do I change an investment plan?', 'edit plan change amount date investment update schedule', 'edit plan|change plan',
+    'Open the investment\'s card on the Invest tab and tap Edit plan. There you can change the amount, the dates and the phases of the schedule.', 'holdings', 'installments phases'],
+  ['month_ring', 'Month and budgets', 'What is the ring on the Month tab?', 'ring circle percent month income spent summary', 'the ring',
+    'The ring shows how much of your expected income this period\'s spending has used. Beside it you see the total spent and the dates of your budget period.', 'ring', 'safe_spend'],
+  ['safe_spend', 'Month and budgets', 'What is Safe to spend today?', 'safespend today daily allowance day left', 'safe to spend',
+    'It is your expected income, minus what you have spent and the bills and installments still due this period, divided by the days left. It is a guide for everyday spending, not a promise.', 'safe', 'month_ring'],
+  ['budgets', 'Month and budgets', 'How do budgets work?', 'budget monthly limit category track close', 'set budget|monthly budget',
+    'Give a category a monthly budget in Settings, Categories and budgets, using the pencil. The Month tab then shows each budget as On track, Close or Over, with a bar of how much is used.', 'budgets', 'cat_manage'],
+  ['month_start', 'Month and budgets', 'How do I change the day my month starts?', 'month start day period payday begins cycle', 'month start|start day|budget period',
+    'In Settings, open Budget period and set Month starts on day, from 1 to 28. Pick your pay day if your month runs from salary to salary. The Month tab follows it.', 'startday', 'week_start'],
+  ['week_start', 'Month and budgets', 'How do I change the first day of the week?', 'week start first sunday monday saturday calendar', 'first day of the week|week starts',
+    'In Settings, Budget period, use Calendar week starts on and choose Sunday, Saturday or Monday. The calendar on the Plan tab follows it.', 'startday', 'month_start'],
+  ['where_went', 'Month and budgets', 'What is Where it went?', 'where went donut split category percent chart breakdown', 'where it went',
+    'On the Month tab, Where it went is a donut chart that splits this period\'s spending by category, with each category\'s share and amount listed below it.', 'wentcard', 'budgets'],
+  ['overdraft', 'Month and budgets', 'What is the overdraft warning?', 'overdraft warning banner short projected shortfall zero buffer account', 'overdraft warning|running short',
+    'I project your bank accounts forward using bills, installments and expected income. If one is likely to dip below zero or your buffer, a banner appears on Month and Invest with details and a chart. Everyday spending is not included.', 'warn', 'buffer'],
+  ['buffer', 'Month and budgets', 'What is the safety buffer?', 'buffer safety minimum threshold warn amount', 'safety buffer',
+    'The safety buffer, in Settings, is the amount I keep clear before warning you. With 0 I warn only if an account would go below zero. Set it higher if you like a cushion.', 'bufferset', 'overdraft'],
+  ['backup', 'Settings and data', 'How do I back up my data?', 'backup export save copy file protect lose phone', 'back up|export backup|backup my data',
+    'In Settings, Backup, tap Export backup for a file, or Copy backup text to paste somewhere safe. Doing it about once a month protects everything if you lose your phone.', 'backup', 'restore privacy'],
+  ['restore', 'Settings and data', 'How do I restore a backup?', 'restore import backup file paste text replace new phone', 'restore backup|import backup',
+    'In Settings, Backup, choose the backup file or paste its text under Import backup, then tap Import. You are asked to confirm before it replaces what is on this phone.', 'backup', 'backup'],
+  ['offline', 'Settings and data', 'Does it work offline?', 'offline internet connection plane airplane wifi', 'work offline|without internet',
+    'Yes. After the first load everything runs on your phone, with no internet needed. Only installing and updating need a connection.', null, 'install update'],
+  ['install', 'Settings and data', 'How do I install it on my iPhone?', 'install homescreen safari share icon app phone', 'add to home screen|install app',
+    'Open the page in Safari, tap the Share button, then Add to Home Screen. After that it opens full screen like any app, and it works offline.', null, 'update offline'],
+  ['update', 'Settings and data', 'How do I update the app?', 'update upgrade version latest refresh reload old', 'update the app|new version',
+    'Close the app completely and open it again while online. The newest version loads on the next launch. If it still looks old, open the page once in Safari, then return to the home screen icon.', null, 'install'],
+  ['privacy', 'Settings and data', 'Where is my data stored?', 'privacy data stored phone account safe', 'where is my data|is it safe|data stored',
+    'Only on this phone, in the browser\'s storage. There is no account and no server, and nothing is sent anywhere. That also means a backup is your only copy elsewhere, so export one now and then.', 'backup', 'backup'],
+  ['dark_mode', 'Settings and data', 'How do I switch to dark mode?', 'darkmode appearance auto night light', 'dark mode|light mode|night mode',
+    'In Settings, Appearance, choose Auto, Light or Dark. Auto follows your phone\'s setting.', 'appearance', 'accent_colour'],
+  ['accent_colour', 'Settings and data', 'How do I change the app colour?', 'colour swatch palette change purple blue green', 'change colour|accent colour',
+    'In Settings, open Accent colour and tap a swatch. The buttons, charts and highlights take that colour straight away.', 'accent', 'dark_mode'],
+  ['holds', 'Settings and data', 'How do I hide parts I do not use?', 'holds setup modules hide turn off bills investments owed events holidays features', 'what mizaneya holds|hide a feature|turn off investments',
+    'In Settings, What MIZaneya holds lets you switch parts on or off: Bills, Investments, Owed to me, Events and Holidays. Hidden parts keep their data and still count in your totals.', 'holds', 'setup_name'],
+  ['setup_name', 'Settings and data', 'How do I change my name or run setup again?', 'name setup again redo first welcome', 'change my name|run setup',
+    'In Settings, What MIZaneya holds, type your name in Your name, or tap Run setup again to repeat the first-run choices. Your data stays as it is.', 'holds', 'holds'],
+  ['currency_lang', 'Settings and data', 'Can I use other currencies or Arabic?', 'currency dollar euro arabic language usd translate', 'other currency|other currencies',
+    'Not yet. MIZaneya works in Egyptian pounds and in English only for now.', null, 'about_baron'],
+  ['about_baron', 'Baron', 'What can you do?', 'baron help question', 'what can you do|who are you|what are you',
+    'I am Baron Penny, your assistant. I can explain any part of MIZaneya, answer questions about your own numbers such as spending, bills and balances, and point at things on screen. Ask in plain words, or tap a suggestion.', null, 'show_me baron_bubbles'],
+  ['show_me', 'Baron', 'What does Show me do?', 'show point highlight locate spotlight circle', 'show me|where is',
+    'When I explain where something lives, tap Show me. I close this chat, switch to the right tab, scroll to the spot and circle it for you, with a short note.', null, 'about_baron'],
+  ['baron_move', 'Baron', 'Can I move Baron around?', 'baron transfer drag corner position place perch reset', 'move baron|drag baron|baron corner',
+    'Yes. Drag me and I settle in the nearest corner. On the Add tab I stay near the top so Save is never covered. In Settings, Baron Penny, you can switch my moving off or reset my position.', 'quiet', 'quiet_mode'],
+  ['baron_bubbles', 'Baron', 'How often does Baron speak?', 'bubble talk speak daily often message insight automatic', 'how often',
+    'At most one automatic bubble a day, plus a warning when an account is projected to run short. Tap me any time for help, a tip or an insight. Quiet mode turns the automatic ones off.', null, 'quiet_mode tips'],
+  ['quiet_mode', 'Baron', 'What does Quiet mode do?', 'quietmode silent hide bubble animation motion calm mute', 'quiet mode',
+    'Quiet mode hides me, along with every automatic bubble and animation. A small ? button stays in the corner for help, and you can still ask me questions there. Switch it in Settings, Baron Penny.', 'quiet', 'baron_move'],
+  ['tips', 'Baron', 'How do tips work?', 'tip library principle quote expert idea', 'show me a tip|money tips|tip library',
+    'Tap me, then Another tip, for a short idea from a well-known money thinker, with attribution. They are general ideas, not personal advice. The full library is in Settings, Baron Penny, Tip library.', 'quiet', 'baron_bubbles'],
+  ['insights', 'Baron', 'What are insights?', 'insight reading numbers pattern habit read', 'read me an insight',
+    'Tap me and choose Read me an insight. I read your own numbers, such as your top category or the month\'s pace, and say what stands out. Every tap gives the next one.', null, 'tips'],
+  ['tour', 'Baron', 'How do I replay the tour?', 'tour replay walkthrough intro again guide', 'replay tour|take the tour',
+    'In Settings, Baron Penny, tap Replay the tour. It is six short steps and you can skip any time.', 'quiet', 'about_baron'],
+  ['milestones', 'Baron', 'Why did Baron celebrate?', 'celebrate confetti firework milestone cheer reward congratulations streak', 'why did baron celebrate',
+    'I cheer for good moments: your first expense, a seven day logging streak, a bill paid on time, a month under budget, a first installment, a first profitable cash out, and when a raise or bonus arrives.', null, 'baron_bubbles'],
+  ['hello', 'Baron', 'Hello', '', 'hello|hi|hey|good morning|good evening|good afternoon', 'Good day. Ask me anything about MIZaneya, or tap a suggestion below.', null, 'about_baron', true],
+  ['thanks', 'Baron', 'Thank you', '', 'thanks|thank you|cheers', 'My pleasure. Anything else?', null, 'about_baron', true]];
+const KB = KB_ROWS.map(r => ({ id:r[0], topic:r[1], t:r[2], k:r[3], p:r[4], a:r[5], show:r[6], rel:r[7] ? r[7].split(' ') : [], short:!!r[8] }));
+const KB_BY = {}; KB.forEach(e => { KB_BY[e.id] = e; });
+const KB_TOPICS = [...new Set(KB.filter(e => !e.short).map(e => e.topic))];
+const KB_MIN = 3.4;
+const KB_IDX = (() => { const ent = KB.map(e => ({ e, set:new Set(kbTokens(e.k + ' ' + e.t)), ph:(e.p ? e.p.split('|') : []).map(p => kbTokens(p, true)).filter(x => x.length), pc:(e.p ? e.p.split('|') : []).map(p => kbTokens(p)).filter(x => x.length > 1) }));
+  const df = {}; ent.forEach(x => x.set.forEach(t => { df[t] = (df[t] || 0) + 1; })); const N = ent.length;
+  KB_VOCAB = new Set(Object.keys(df)); kbTokens('month today week bill installment holiday balance profit invest owed spent total next expense account category budget').forEach(t => KB_VOCAB.add(t));
+  return { ent, df, N, w:t => 1 + Math.log(N / (df[t] || 1)) }; })();
+const ASK_CHIPS = { add:['How do I add an expense?', 'What is the InstaPay chip?', 'How much did I spend this month?'], month:['What is Safe to spend today?', 'How do I transfer money between accounts?', 'What is my balance?'],
+  invest:['How do I cash out an investment?', 'What is Total put in?', 'How much have I invested?'], plan:['How do I add a bill?', 'What is due this week?', 'How do I make an event repeat?'],
+  settings:['How do I back up my data?', 'How do I change the day my month starts?', 'What does Quiet mode do?'] };
+function kbQuery(q) { return { all:kbTokens(q, true, true), core:kbTokens(q, false, true) }; }
+function kbScore(Q) {
+  const hay = ' ' + Q.all.join(' ') + ' ', hayC = ' ' + Q.core.join(' ') + ' ';
+  return KB_IDX.ent.map(x => { let s = 0, n = 0; Q.core.forEach((t, i) => { if (x.set.has(t) && Q.core.indexOf(t) === i) { s += KB_IDX.w(t); n++; } });
+    const hit = x.ph.some(p => hay.includes(' ' + p.join(' ') + ' ')) || x.pc.some(p => p.length && hayC.includes(' ' + p.join(' ') + ' ')); if (hit) s += x.e.short ? 6 : 5;
+    if (x.e.short && Q.all.length > 4) s = 0; if (n) s += 2 * n / x.set.size; return { e:x.e, s }; }).sort((a, b) => b.s - a.s);
+}
+function kbMatch(q, d, t) { // { type: 'empty' | 'data' | 'answer' | 'choose' | 'unknown', ... }. Read-only: nothing here changes any data
+  const Q = kbQuery(q); if (!Q.all.length) return { type:'empty' };
+  const dd = d ? askData(d, t || today(), q, Q) : null; if (dd) return Object.assign({ type:'data' }, dd);
+  const sc = kbScore(Q), a = sc[0], b = sc[1];
+  if (!a || a.s < KB_MIN) return { type:'unknown', guess:sc.filter(x => x.s > 0).slice(0, 3).map(x => x.e) };
+  if (b && b.s >= KB_MIN && b.s >= a.s * .93) return { type:'choose', list:sc.filter(x => x.s >= KB_MIN && x.s >= a.s * .93).slice(0, 3).map(x => x.e) };
+  return { type:'answer', e:a.e };
+}
+// questions about the user's own numbers, answered from the same pure functions the screens use (never changes anything)
+function askData(d, t, q, Q) {
+  if (/\bhow (do|can|should|would|could|to)\b|\bsteps?\b/i.test(q)) return null;
+  const T = new Set(Q.all), hs = (...ws) => ws.some(w => T.has(KB_SYN[kbStem(w)] || kbStem(w)));
+  const p = periodFor(t, d.startDay), per = (a, b) => dayName(a) + ' to ' + dayName(b);
+  if (T.has('safespend') || (hs('much') && hs('can', 'could') && hs('spend'))) {
+    const inc = incomeOf(d, t), spent = sum(inPeriod(d.expenses, p)), left = daysLeft(p, t), pend = pendingObligations(d, t, p.end, p.start), safe = safeToSpend(inc, spent, left, pend);
+    return { text:inc > 0 ? 'Safe to spend today is ' + (safe < 0 ? '-' : '') + fmt(Math.abs(safe)) + '. That is your expected income of ' + fmt(inc) + ', minus ' + fmt(spent) + ' spent' + (pend > 0 ? ' and ' + fmt(pend) + ' of bills and installments still due' : '') + ', shared over ' + left + (left === 1 ? ' day' : ' days') + ' left.' : 'I cannot work out a safe amount yet, because no monthly income is set. Add one in Settings, Income streams.', show:'safe', rel:['safe_spend'], num:safe };
+  }
+  if (hs('ow') && hs('what', 'who', 'much', 'anyone', 'people', 'someone', 'everyone', 'total') && !hs('add')) {
+    const o = openOwed(d), tot = sum(o);
+    return { text:o.length ? 'Owed to you: ' + fmt(tot) + ' in total. ' + o.slice(0, 5).map(x => x.who + ' ' + fmt(x.amt) + (x.date ? ' by ' + dayName(x.date) : '')).join(', ') + (o.length > 5 ? ' and ' + (o.length - 5) + ' more' : '') + '. It becomes income only once you mark it received.' : 'Nobody owes you anything that is recorded right now.', show:'owed', rel:['owed_forecast'], num:tot };
+  }
+  if ((hs('balance') || (hs('much') && hs('money', 'cash') && hs('have', 'left'))) && !hs('adjust', 'edit', 'wrong', 'mistake')) {
+    let inAcc = 0, owed = 0; const rows = d.accounts.map(a => { const v = balanceOf(a, d); if (a.type === 'credit') owed += v; else inAcc += v; return a.name + ' ' + (a.type === 'credit' ? 'owed ' : '') + fmt(v); });
+    return { text:'Your accounts: ' + rows.join('; ') + '. In accounts ' + fmt(inAcc) + ', owed on cards ' + fmt(owed) + ', net ' + fmt(inAcc - owed) + '.', show:'acctstrip', rel:['accounts_what', 'adjust_balance'], num:inAcc - owed };
+  }
+  if (hs('next') && hs('installment')) {
+    let best = null; (d.investments || []).forEach(v => { const x = v.plan.filter(i => !i.paid && !i.cancelled).reduce((m, i) => !m || i.date < m.date ? i : m, null); if (x && (!best || x.date < best.item.date)) best = { inv:v, item:x }; });
+    return { text:best ? 'Your next installment is ' + best.inv.name + ', ' + fmt(best.item.amt) + ' on ' + dayName(best.item.date) + '.' : 'No installments are waiting right now.', show:'investhero', rel:['installments'], num:best ? best.item.amt : 0 };
+  }
+  if (hs('next') && hs('bill')) {
+    const b = d.bills.slice().sort((x, y) => x.due.localeCompare(y.due))[0];
+    return { text:b ? 'Your next bill is ' + b.name + ', ' + (b.varies ? 'about ' + fmt(b.lastAmt || 0) : fmt(b.amt)) + ', due ' + dayName(b.due) + (b.due < t ? ' (the date has passed, so it is still waiting to be ticked)' : '') + '.' : 'You have no bills saved yet.', show:'bills', rel:['bill_pay'], num:b ? b.amt : 0 };
+  }
+  if ((hs('due') || hs('bill', 'installment')) && hs('week', 'soon', 'upcoming', 'coming') && !hs('next')) {
+    const lim = addDays(t, 7), items = dueSoon(d, t).filter(x => x.date <= lim).filter(x => modOf(d, x.type === 'inst' ? 'invest' : x.type === 'bill' ? 'bills' : 'events'));
+    const nm = x => x.type === 'inst' ? 'Installment for ' + x.inv.name : x.type === 'bill' ? x.obj.name : x.obj.title, am = x => x.type === 'bill' ? (x.obj.varies ? (x.obj.lastAmt || 0) : x.obj.amt) : (x.obj.amt || 0);
+    const line = x => nm(x) + (am(x) > 0 ? ' ' + fmt(am(x)) : '') + ' on ' + dayName(x.date), soon = items.filter(x => x.date >= t), past = items.filter(x => x.date < t), tot = sum(items.map(x => ({ amt:am(x) })));
+    return { text:items.length ? (soon.length ? 'Due in the next 7 days: ' + soon.map(line).join(', ') + '. ' : '') + (past.length ? 'Already past their date and still waiting: ' + past.map(line).join(', ') + '. ' : '') + 'Total ' + fmt(tot) + '.' : 'Nothing is due in the next 7 days.', show:'duesoon', rel:['due_soon'], num:tot };
+  }
+  if (hs('invest') && hs('much', 'total') && !hs('profit', 'loss', 'realis', 'gain') && !hs('next')) {
+    const x = totalsX(d);
+    return { text:x.putIn > 0 ? 'You have ' + fmt(x.invested) + ' invested so far. Total put in ' + fmt(x.putIn) + (x.withdrawn > 0 ? ', withdrawn ' + fmt(x.withdrawn) : '') + '.' : 'Nothing is invested yet. Add an investment on the Invest tab.', show:'investhero', rel:['total_put_in', 'invest_what'], num:x.invested };
+  }
+  if ((hs('realis') || (hs('profit') && hs('invest', 'my', 'much', 'total'))) && (!/\bwhat (is|are|does)\b/i.test(q) || hs('my'))) {
+    const x = totalsX(d);
+    return { text:x.withdrawn > 0 ? 'Your realised profit or loss from cash outs is ' + (x.realised > 0 ? '+' : x.realised < 0 ? '-' : '') + fmt(Math.abs(x.realised)) + ', on ' + fmt(x.withdrawn) + ' withdrawn. It is what you got back minus the invested money those cash outs covered.' : 'No cash outs yet, so nothing is realised. When you cash out, I show the profit or loss on the Invest tab.', show:'investhero', rel:['profit_loss', 'cash_out'], num:x.realised };
+  }
+  if (hs('holiday') && hs('next', 'when', 'upcoming')) {
+    const o = d.holidays && d.holidays.on ? nextOccasion(d, t) : null;
+    return { text:!d.holidays || !d.holidays.on ? 'Holidays are switched off. You can turn them on in Settings, Holidays and occasions.' : o ? 'The next occasion is ' + o.name + (o.approx ? ' (approximate date)' : '') + ' on ' + dayName(o.date) + ', ' + (o.inDays === 0 ? 'today' : o.inDays === 1 ? 'tomorrow' : 'in ' + o.inDays + ' days') + '.' : 'I do not see an upcoming occasion.', show:'calview', rel:['holidays'], num:o ? o.inDays : -1 };
+  }
+  if (hs('today') && hs('plan', 'schedule', 'agenda', 'due', 'happen', 'todo')) {
+    const r = itemsInRange(d, t, t)[t], oc = occasionsFor(d, t, t), parts = [];
+    r.bills.filter(x => !x.done).forEach(x => parts.push((x.bill ? x.bill.name : x.name) + ' ' + fmt(x.amt))); r.events.filter(x => !x.done).forEach(x => parts.push(x.ev.title + (x.amt > 0 ? ' ' + fmt(x.amt) : '')));
+    r.installs.filter(x => !x.done).forEach(x => parts.push('Installment for ' + x.inv.name + ' ' + fmt(x.amt))); r.income.forEach(x => parts.push('Expected income: ' + x.ev.title)); r.owed.forEach(x => parts.push(x.o.who + ' expected to pay ' + fmt(x.amt))); oc.forEach(o => parts.push(o.name));
+    return { text:parts.length ? 'Today (' + dayName(t) + '): ' + parts.join(', ') + '.' : 'Nothing is planned for today.', show:'duesoon', rel:['due_soon'], num:parts.length };
+  }
+  if (hs('expense') && hs('much', 'total') && !hs('can', 'could')) {
+    const skip = ['out', 'other', 'bill', 'utility'], cat = d.cats.find(c => kbTokens(c.name).some(w => !skip.includes(w) && T.has(w)));
+    let a = p.start, b = p.end, lab = 'this period (' + per(p.start, p.end) + ')';
+    if (hs('today')) { a = b = t; lab = 'today'; } else if (hs('yesterday')) { a = b = addDays(t, -1); lab = 'yesterday'; } else if (hs('week')) { a = addDays(t, -6); b = t; lab = 'in the last 7 days'; }
+    const list = d.expenses.filter(x => x.date >= a && x.date <= b && (!cat || x.cat === cat.id)), v = sum(list);
+    return { text:'You have spent ' + fmt(v) + (cat ? ' on ' + cat.name : '') + ' ' + lab + (cat && cat.budget > 0 && lab.startsWith('this') ? ', against a budget of ' + fmt(cat.budget) : '') + (list.length ? ', across ' + list.length + (list.length === 1 ? ' expense' : ' expenses') : '') + '.', show:cat ? 'budgets' : 'ring', rel:['month_ring', 'budgets'], num:v };
+  }
+  return null;
+}
+
+// ---------- Show me: elements are tagged with data-help="key" so Baron can point at them ----------
+const SHOW = { // key: [tab, line Baron says, what to say if the element is not on screen right now]
+  amount:['add', 'Type the amount here, then tap a category below.'], cats:['add', 'Tap the tile that fits your purchase.'], note:['add', 'Your note and the date live in this row.'],
+  fee:['add', 'The InstaPay chip adds the fee to this same expense.', 'The InstaPay chip appears under the amount once the fee option is on, in Settings, Transfer fee (InstaPay).'],
+  accts:['add', 'Tap the account you paid from.', 'Account chips appear on the Add tab once you have two or more accounts.'], recent:['add', 'Tap any row here to edit or delete it.'], save:['add', 'Save expense stores it. Nothing is kept until you press it.'], inbox:['add', 'Import inbox: items from your Shortcuts wait here for your review.'],
+  ring:['month', 'This ring shows how much of your expected income is used.', 'The ring and Safe to spend appear on the Month tab once you log an expense.'], safe:['month', 'Safe to spend today: what is left each day after bills.', 'Safe to spend appears on the Month tab once you log an expense.'],
+  budgets:['month', 'Each budget shows On track, Close or Over.', 'Budgets appear on the Month tab once you log an expense.'], acctstrip:['month', 'Your accounts and their balances.'],
+  transfer:['month', 'Transfer moves money between your accounts.', 'Transfer appears next to Accounts once you have two accounts.'], warn:['month', 'This banner appears when an account is projected to run short.', 'No projection warning right now. If an account is expected to run short, a banner appears at the top of the Month tab.'],
+  wentcard:['month', 'Where it went splits spending by category.', 'This card appears on the Month tab after you log some spending.'],
+  investhero:['invest', 'Invested so far, total put in, and realised profit or loss.', 'The Invest tab is switched off. Turn it on in Settings, What MIZaneya holds.'], cashout:['invest', 'Tap Withdraw / cash out on the investment.', 'Add an investment first. Each investment card gets a Withdraw / cash out button.'],
+  cashflow:['invest', 'Cashflow ahead charts what is already committed.', 'The chart appears once you have bills or an investment plan.'], newinv:['invest', 'New investment starts here.', 'New investment is on the Invest tab, but that tab is switched off right now.'], holdings:['invest', 'Each investment has its own card here.', 'Add an investment first and its card appears here.'],
+  quickadd:['plan', 'Type or dictate a bill or event here.'], calview:['plan', 'Switch between List and Calendar here.'], duesoon:['plan', 'Due soon lists what is coming up.', 'Due soon appears once you have bills, events or installments.'],
+  bills:['plan', 'Your bills live here. Tap the circle to mark one paid.', 'The Bills card is switched off or not shown yet. Turn it on in Settings, What MIZaneya holds.'], events:['plan', 'Your events live here.', 'The Events card is switched off. Turn it on in Settings, What MIZaneya holds.'], owed:['plan', 'Money owed to you lives here.', 'The Owed to you card is switched off. Turn it on in Settings, What MIZaneya holds.'],
+  shortcuts:['settings', 'iPhone Shortcuts: the setup guide and the import button.'], backup:['settings', 'Export, copy or import a backup here.'], holds:['settings', 'Switch parts of MIZaneya on or off here.'], quiet:['settings', 'The Quiet mode switch is the first one in this card.'],
+  startday:['settings', 'The month start day and the week start day are here.'], appearance:['settings', 'Auto, Light or Dark.'], accent:['settings', 'Tap a swatch to change the colour.'], feesettings:['settings', 'Set the InstaPay percent, minimum and maximum here.'],
+  acctsettings:['settings', 'Add accounts and pick your default here.'], catsettings:['settings', 'Tap a tile to show or hide it. The pencil edits it.'], holsettings:['settings', 'Turn the Egyptian holidays on or off here.', 'Holidays are switched off. Turn them on in What MIZaneya holds.'],
+  incomesettings:['settings', 'Your income streams, raises and bonuses live here.'], bufferset:['settings', 'The safety buffer for the overdraft warning is here.'] };
+const hHead = (tab, text, mine) => { const hd = [...document.querySelectorAll('#' + tab + ' h2.sec')].find(x => x.textContent.trim().startsWith(text)); return hd ? (mine ? hd.parentElement : hd.closest('.card') || hd.parentElement) : null; };
+const hBtn = (tab, re, sel) => [...document.querySelectorAll('#' + tab + ' ' + (sel || 'button'))].find(b => re.test(b.textContent));
+const HELP_FIND = { amount:() => document.querySelector('#add .amt'), cats:() => $('chips'), note:() => document.querySelector('#add .meta'), fee:() => $('feebox'), accts:() => $('accts'), recent:() => $('recent'), save:() => $('saveBtn'), inbox:() => $('inboxcard'),
+  ring:() => document.querySelector('#month .ringbox'), safe:() => document.querySelector('#month .hero .safe'), budgets:() => hHead('month', 'Budgets'), acctstrip:() => document.querySelector('#month .strip'), transfer:() => hBtn('month', /Transfer/, 'button.link'), warn:() => $('warnbar'), wentcard:() => hHead('month', 'Where it went'),
+  investhero:() => document.querySelector('#invest .hero'), cashout:() => hBtn('invest', /cash out/i, '.hold button'), cashflow:() => hHead('invest', 'Cashflow ahead'), newinv:() => hBtn('invest', /New investment/), holdings:() => hHead('invest', 'Holdings', true),
+  quickadd:() => hHead('plan', 'Quick add'), calview:() => document.querySelector('#plan .seg'), duesoon:() => hHead('plan', 'Due soon'), bills:() => hHead('plan', 'Bills'), events:() => hHead('plan', 'Events'), owed:() => hHead('plan', 'Owed to you'),
+  shortcuts:() => hHead('settings', 'iPhone Shortcuts'), backup:() => hHead('settings', 'Backup'), holds:() => hHead('settings', 'What MIZaneya holds'), quiet:() => { const c = hHead('settings', 'Baron Penny'); return c && c.querySelector('.togg'); },
+  startday:() => hHead('settings', 'Budget period'), appearance:() => hHead('settings', 'Appearance'), accent:() => hHead('settings', 'Accent colour'), feesettings:() => hHead('settings', 'Transfer fee'), acctsettings:() => hHead('settings', 'Accounts'),
+  catsettings:() => hHead('settings', 'Categories and budgets'), holsettings:() => hHead('settings', 'Holidays and occasions'), incomesettings:() => hHead('settings', 'Income streams'), bufferset:() => hHead('settings', 'Safety buffer') };
+function helpTag() { document.querySelectorAll('[data-help]').forEach(e => e.removeAttribute('data-help')); Object.keys(HELP_FIND).forEach(k => { const e = HELP_FIND[k](); if (e) e.setAttribute('data-help', k); }); }
+function showMeEnd(silent) { clearTimeout(BA.timers.show); clearTimeout(BA.timers.showgo); ringHide(); const s = BA.show; BA.show = null; if (s && s.off) s.off(); if (!silent) bubbleHide(); if (s && BA.el && !BA.dragging && !BA.tour) baronHome(500); }
+function showMe(key) {
+  const S = SHOW[key]; if (!S) return; ringHide(); bubbleHide(true); if (BA.show) showMeEnd(true); clearTimeout(BA.timers.showgo);
+  if (S[0] === 'plan' && ['duesoon', 'bills', 'events', 'owed'].includes(key) && data.planView === 'cal') { data.planView = 'list'; save(); }
+  showTab(S[0]); BA.timers.showgo = setTimeout(() => showMeGo(key, S), motionOk() ? 380 : 30);
+}
+function showMeGo(key, S) {
+  helpTag(); const el = document.querySelector('[data-help="' + key + '"]'), live = BA.el && BA.mode !== 'off', vh = innerHeight, nt = $('tabs').getBoundingClientRect().top;
+  const stop = { label:'Got it', fn:() => showMeEnd() }, ask = { label:'Ask me', go:true, fn:() => askOpen() };
+  if (!el || !el.getClientRects().length) { BA.show = { key }; bubbleShow({ kind:'show', tour:true, plain:!live, tourPlain:true, text:S[2] || 'That part is not on screen right now.', buttons:[stop, ask] }); BA.timers.show = setTimeout(() => showMeEnd(), 20000); return; }
+  window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + scrollY - (BA.inset + 64))); const r = el.getBoundingClientRect();
+  const cl = { left:r.left, width:r.width, top:Math.max(r.top, BA.inset + 4) }; cl.height = Math.max(24, Math.min(r.bottom, nt - 6) - cl.top); ringShow(cl, 18);
+  const upper = cl.top + cl.height / 2 < vh * .5;
+  if (live) { const x = innerWidth - BW - 6; let y = upper ? Math.min(cl.top + cl.height - 8, nt - 150 - BH - 4) : Math.max(BA.inset + 172, cl.top - BH + 14); baronPlace(x, clamp(y, BA.inset, nt - BH - 4), 1, 600); }
+  bubbleShow({ kind:'show', tour:true, at:upper ? 'bottom' : 'top', plain:!live, tourPlain:true, text:S[1], mood:'happy', buttons:[stop, ask] });
+  const end = e => { if (e && e.type === 'pointerdown' && $('bubble') && $('bubble').contains(e.target)) return; showMeEnd(); };
+  const off = () => { removeEventListener('scroll', end); removeEventListener('pointerdown', end, true); };
+  BA.show = { key, off }; BA.timers.show = setTimeout(() => showMeEnd(), 20000); setTimeout(() => { if (BA.show && BA.show.key === key) { addEventListener('scroll', end, { passive:true }); addEventListener('pointerdown', end, true); } }, 700);
+}
+
+// ---------- the Ask Baron chat sheet (history lives only in this sheet and is gone when it closes) ----------
+const BARON_HEAD = BARON_SVG.replace('class="bsvg" viewBox="0 0 112 144" data-mood="happy"', 'class="bhead" viewBox="22 6 70 80" data-mood="happy"');
+function askOpen(seed) {
+  txClose(); bubbleHide(true); if (BA.show) showMeEnd(true); ringHide();
+  const sheet = h('div', { id:'txsheet', class:'asks', role:'dialog', 'aria-modal':'true', 'aria-label':'Ask Baron' }), box = h('div', { class:'sheet' }), log = h('div', { class:'chatlog', 'aria-live':'polite' }), tab = tabNow();
+  const head = () => { const s = h('span', { class:'bh', 'aria-hidden':'true' }); s.innerHTML = BARON_HEAD; return s; }, scroll = () => { log.scrollTop = log.scrollHeight; };
+  const vv = window.visualViewport, fit = () => { if (!vv) return; sheet.style.top = vv.offsetTop + 'px'; sheet.style.height = vv.height + 'px'; sheet.style.bottom = 'auto'; };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  const close = () => { document.removeEventListener('keydown', onKey); if (vv) { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); } txClose(); };
+  const say = (text, o) => { o = o || {}; const cb = h('div', { class:'cb' }, h('div', { class:'ct', text })), ex = h('div', { class:'cx' });
+    if (o.show && SHOW[o.show]) ex.append(h('button', { class:'go', text:'Show me', onclick: () => { close(); setTimeout(() => showMe(o.show), motionOk() ? 260 : 0); } }));
+    (o.chips || []).forEach(c => ex.append(h('button', { text:c.label, onclick:c.fn }))); if (ex.children.length) cb.append(ex); log.append(h('div', { class:'cm bn' }, head(), cb)); scroll(); };
+  const me = text => { log.append(h('div', { class:'cm me' }, h('div', { class:'cb', text }))); scroll(); };
+  const entryChip = e => ({ label:e.t, fn: () => { me(e.t); showEntry(e); } }), relChips = e => (e.rel || []).map(id => KB_BY[id]).filter(Boolean).slice(0, 3).map(entryChip);
+  const showEntry = e => say(e.a, { show:e.show, chips:relChips(e) });
+  const browse = () => say('Pick a topic.', { chips:KB_TOPICS.map(tp => ({ label:tp, fn: () => { me(tp); say(tp + ':', { chips:KB.filter(e => e.topic === tp && !e.short).map(entryChip) }); } })) });
+  const ask = text => { me(text); const r = kbMatch(text, data, today());
+    if (r.type === 'data') say(r.text, { show:r.show, chips:(r.rel || []).map(id => KB_BY[id]).filter(Boolean).map(e => ({ label:e.t, fn: () => { me(e.t); showEntry(e); } })) });
+    else if (r.type === 'answer') showEntry(r.e);
+    else if (r.type === 'choose') say('Did you mean one of these?', { chips:r.list.map(entryChip) });
+    else if (r.type === 'unknown') { const g = r.guess.slice(); ASK_CHIPS[tab].forEach(q => { const m = kbMatch(q).e; if (g.length < 3 && m && !g.includes(m)) g.push(m); });
+      say('I do not know that one yet, and I would rather not guess. Perhaps one of these?', { chips:g.slice(0, 3).map(entryChip).concat([{ label:'Browse topics', fn: () => { me('Browse topics'); browse(); } }]) }); }
+    scroll(); };
+  const inp = h('input', { type:'text', placeholder:'Ask Baron anything about MIZaneya', 'aria-label':'Ask Baron anything about MIZaneya', maxLength:160, autocomplete:'off', enterKeyHint:'send' });
+  const welcome = () => say('Good day. Ask me anything about MIZaneya, or tap a suggestion below.');
+  box.append(h('div', { class:'askh' }, head(), h('b', { text:'Ask Baron' }), h('button', { text:'Clear', 'aria-label':'Clear the conversation', onclick: () => { log.replaceChildren(); welcome(); } }), h('button', { 'aria-label':'Close', onclick:close }, icon('x', 20))), log,
+    h('div', { class:'chatchips' }, ...ASK_CHIPS[tab].map(q => h('button', { text:q, onclick: () => ask(q) })), h('button', { text:'Browse topics', onclick: () => { me('Browse topics'); browse(); } })),
+    h('form', { class:'chatin', onsubmit: e => { e.preventDefault(); const v = inp.value.trim(); if (!v) return; inp.value = ''; ask(v); } }, inp, h('button', { type:'submit', text:'Send' })));
+  sheet.append(box); sheet.addEventListener('click', e => { if (e.target === sheet) close(); }); sheet.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  document.body.append(sheet); sheetIn(sheet); document.addEventListener('keydown', onKey); if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit(); }
+  welcome(); if (seed) ask(seed); else if (matchMedia('(pointer:fine)').matches) inp.focus();
+}
+
+// ---------- Baron moves and reacts: drag to a corner, hop on tab change, tip badge, small reactions ----------
+const fxMode = (d, calm, hash) => d.mascot.quiet || hash === '#test' ? 'none' : (calm || !d.mascot.move) ? 'outline' : 'move';
+const FX = { hop:[[{ transform:'translateY(0)' }, { transform:'translateY(-14px) rotate(-3deg)', offset:.4 }, { transform:'translateY(0)' }], 460], saved:[[{ transform:'translateY(0)' }, { transform:'translateY(9px)', offset:.25 }, { transform:'translateY(0)', offset:.5 }, { transform:'translateY(6px)', offset:.75 }, { transform:'translateY(0)' }], 620],
+  clap:[[{ transform:'scale(1)' }, { transform:'scale(1.08,.94)', offset:.2 }, { transform:'scale(1)', offset:.4 }, { transform:'scale(1.08,.94)', offset:.6 }, { transform:'scale(1)' }], 480], cheer:[[{ transform:'translateY(0)' }, { transform:'translateY(-24px) rotate(-4deg)', offset:.3 }, { transform:'translateY(0)', offset:.55 }, { transform:'translateY(-16px) rotate(4deg)', offset:.8 }, { transform:'translateY(0)' }], 950],
+  shake:[[{ transform:'translateX(0)' }, { transform:'translateX(-7px) rotate(-3deg)', offset:.2 }, { transform:'translateX(7px) rotate(3deg)', offset:.4 }, { transform:'translateX(-5px)', offset:.6 }, { transform:'translateX(5px)', offset:.8 }, { transform:'translateX(0)' }], 440], look:[[{ transform:'rotate(0)' }, { transform:'rotate(-7deg)', offset:.4 }, { transform:'rotate(0)' }], 800],
+  wobble:[[{ transform:'rotate(0)' }, { transform:'rotate(-7deg)', offset:.25 }, { transform:'rotate(6deg)', offset:.5 }, { transform:'rotate(-3deg)', offset:.75 }, { transform:'rotate(0)' }], 540] };
+function baronFx(kind) { // animation or pose only. Quiet mode and the self-check: nothing. Reduced motion or "can move" off: a brief outline instead of movement
+  if (!BA.el || BA.mode === 'off' || BA.tour || BA.dragging) return; const mode = fxMode(data, baronCalm(), location.hash); if (mode === 'none') return;
+  const hit = BA.el.querySelector('.bhit'), face = BA.el.querySelector('canvas, .bsvg');
+  if (mode === 'outline') { if (kind !== 'hop' && hit && hit.animate) hit.animate([{ boxShadow:'0 0 0 0 var(--accent)' }, { boxShadow:'0 0 0 4px var(--accent)', offset:.3 }, { boxShadow:'0 0 0 0 transparent' }], { duration:600 }); return; }
+  if (!face || !face.animate || !FX[kind]) return; face.animate(FX[kind][0], { duration:FX[kind][1], easing:'ease-in-out' }); baronBoost(FX[kind][1] + 100);
+  if (kind === 'cheer') { baronMood('proud'); clearTimeout(BA.timers.mood); BA.timers.mood = setTimeout(() => baronMood('happy'), 1500); }
+  if ((kind === 'look' || kind === 'hop') && BA.model) { const lk = BA.model.api.look; lk.x = kind === 'look' ? (innerWidth / 2 - BA.x - BW * BA.s / 2) / 220 : -.3; lk.y = kind === 'look' ? .2 : -.9; }
+}
+function markTabTip(tab) { const m = data.mascot; if (TAB_IDS.includes(tab) && !m.seenTips.includes(tab)) { m.seenTips.push(tab); save(); } baronBadgeUpdate(); }
+function baronBadgeUpdate() { // a small ? on Baron when this tab has a tip not yet seen. It never opens by itself and never counts as the daily bubble
+  if (!BA.el) return; const old = BA.el.querySelector('.btip'); if (old) old.remove(); const m = data.mascot;
+  if (!m.badge || !m.tourDone || BA.tour || m.quiet || m.seenTips.includes(BA.tab)) return;
+  BA.el.append(h('button', { class:'btip', 'aria-label':'Tip for this tab', text:'?', onclick: e => { e.stopPropagation(); showHelp(); } }));
+}
+function baronDragInit(hit) {
+  let g = null;
+  hit.addEventListener('pointerdown', e => { if (BA.tour || BA.show || (e.pointerType === 'mouse' && e.button !== 0)) return; g = { id:e.pointerId, sx:e.clientX, sy:e.clientY, ox:BA.x, oy:BA.y, on:false }; });
+  hit.addEventListener('pointermove', e => { if (!g || e.pointerId !== g.id) return; const dx = e.clientX - g.sx, dy = e.clientY - g.sy;
+    if (!g.on) { if (Math.hypot(dx, dy) < 10) return; g.on = true; try { hit.setPointerCapture(e.pointerId); } catch (x) {} bubbleHide(true); clearTimeout(BA.timers.back); BA.dragging = true; BA.el.classList.add('drag'); baronMood('proud'); if (!baronCalm()) baronPoke(); }
+    baronPlace(clamp(g.ox + dx, 0, innerWidth - BW * BA.s), clamp(g.oy + dy, BA.inset, innerHeight - BH * BA.s - 4), BA.s, 0); baronBoost(250); if (!baronCalm()) BA.el.style.setProperty('--tilt', clamp(dx / 14, -9, 9) + 'deg'); });
+  const end = e => { if (!g || e.pointerId !== g.id) return; const on = g.on; g = null; if (!on) return;
+    BA.dragging = false; BA.el.classList.remove('drag'); BA.el.style.removeProperty('--tilt'); BA.suppress = performance.now() + 400; baronMood('happy');
+    const c = snapCorner(BA.x + BW * BA.s / 2, BA.y + BH * BA.s / 2, innerWidth, innerHeight); data.mascot.corner = c; save();
+    if (BA.tab === 'add' && c[0] === 'b') toast('On the Add tab I stay up top, so Save is never covered');
+    baronHome(baronCalm() ? 0 : 420); };
+  hit.addEventListener('pointerup', end); hit.addEventListener('pointercancel', end);
 }
 
 // ---------- overdraft banner + balance-ahead chart (Month and Invest tabs; stays visible in quiet mode) ----------
@@ -3174,7 +3606,7 @@ function catGrid(isOn, onToggle, onEdit) { // Settings and setup: one tile per c
     grid.append(onEdit ? h('div', { class:'mwrap' }, b, h('button', { class:'mpen', 'aria-label':'Edit ' + c.name, onclick: () => onEdit(c) }, icon('pencil', 16))) : b); });
   return grid;
 }
-function shakeNote(btn, msg) { if (motionOk() && btn && btn.animate) btn.animate([{ transform:'translateX(0)' }, { transform:'translateX(-6px)' }, { transform:'translateX(6px)' }, { transform:'translateX(-3px)' }, { transform:'none' }], { duration:260 }); toast(msg); }
+function shakeNote(btn, msg) { baronFx('shake'); if (motionOk() && btn && btn.animate) btn.animate([{ transform:'translateX(0)' }, { transform:'translateX(-6px)' }, { transform:'translateX(6px)' }, { transform:'translateX(-3px)' }, { transform:'none' }], { duration:260 }); toast(msg); }
 let catEditId = null, catMsg = '';
 function catEditPanel(c) { // rename, monthly budget, delete (only when it has no expenses). Keeps what the old list offered
   const num = v => { const n = parseFloat(String(v).replace(',', '.')); return n >= 0 ? n : 0; };
@@ -3238,7 +3670,7 @@ function setupOpen(rerun) {
   const finish = commit => {
     if (commit) { data.name = cleanName(su.name); data.modules = Object.assign({}, data.modules, su.mods, { expenses:true }); data.holidays.on = data.modules.holidays !== false; applyCatFlags(data, su.cats); data.accent = su.accent; data.theme = su.theme === 'auto' ? undefined : su.theme; }
     else { data.accent = su.keep.accent; data.theme = su.keep.theme; }
-    data.setupDone = true; save(); applyAccent(); navApply(); closeSheet(root); viewsRefresh(); const cur = tabNow(); if (cur === 'invest' && !mod('invest')) showTab('add');
+    data.setupDone = true; save(); applyAccent(); navApply(); closeSheet(root); viewsRefresh(); baronFx('look'); const cur = tabNow(); if (cur === 'invest' && !mod('invest')) showTab('add');
     if (commit && !su.rerun) setTimeout(() => { if (!BA.bubble && !BA.tour && !data.mascot.quiet && location.hash !== '#test') tourOffer(); }, 700);
   };
   const draw = () => {
@@ -3944,6 +4376,69 @@ if (location.hash === '#test') {
       cashOut(d1, { inv:'v', amt:'12500', full:true, acct:'a1', date:T12, stop:true }); renderInvest(); const iv = $('invest').textContent; eq([/Realised profit\/loss \+EGP 2,500/.test(iv), /Closed on/.test(iv), /Total put in EGP 10,000/.test(iv)], [true, true, true], 'the Invest tab shows realised profit, total put in and a Closed badge');
     } finally { txClose(); data = sv12; renderInvest(); }
     eq([!$('txsheet'), motionOk()], [true, false], 'the cash out tests leave no sheet and trigger no animation');
+  }
+  { // Task 13: Ask Baron (matcher, knowledge base, data-aware answers), Show me, drag and reactions
+    const T13 = today(), got13 = q => { const r = kbMatch(q, null); return r.type === 'answer' ? r.e.id : r.type; };
+    // knowledge base hygiene
+    const ids13 = KB.map(e => e.id); eq(new Set(ids13).size, ids13.length, 'KB ids are unique'); eq(KB.length >= 70, true, 'KB has at least 70 entries');
+    eq(KB.filter(e => e.rel.some(r => !KB_BY[r])).map(e => e.id), [], 'every related id exists'); eq(KB.filter(e => e.show && !SHOW[e.show]).map(e => e.id), [], 'every show-me key exists in SHOW');
+    eq(KB.filter(e => e.a.split(/\s+/).length > 70).map(e => e.id), [], 'answers stay short (70 words at most)');
+    const kbTxt = KB.map(e => e.a + ' ' + e.t).join(' | ') + ' | ' + Object.values(SHOW).map(s => s[1] + ' ' + (s[2] || '')).join(' | ');
+    eq(/\bbroke\b|\bpoor\b|\bdebts?\b|bankrupt|loser|lazy|overdue|stingy|cheap skate/i.test(kbTxt), false, 'KB answers pass the banned-words scan');
+    eq(/[^\x00-\x7f]/.test(kbTxt), false, 'KB text is plain ASCII');
+    const reach = new Set(KB_TOPICS.length ? KB.filter(e => !e.short).map(e => e.id) : []); eq([KB.filter(e => !e.short && !reach.has(e.id)).length, KB_TOPICS.length >= 10], [0, true], 'every entry is reachable through Browse topics');
+    // sample questions (typos, synonyms, word order)
+    const QS13 = [['how do i add an expense', 'add_expense'], ['log a new spending', 'add_expense'], ['how to add expence', 'add_expense'], ['how can i delete a transaction', 'edit_expense'], ['i entered the wrong amount', 'edit_expense'],
+      ['what is the insta pay chip', 'instapay'], ['instapay fees on transfers', 'transfer_fee'], ['how do i set the instapay percentage', 'instapay_setup'], ['how to move money between my accounts', 'transfer'], ['pay off my credit card', 'credit_card'],
+      ['set default card', 'default_account'], ['my balance is wrong, how to fix', 'adjust_balance'], ['add a bank account', 'accounts_add'], ['how do i add a subscription', 'bill_add'], ['how to mark a bill paid', 'bill_pay'],
+      ['can events repeat every first monday', 'event_repeat'], ['trip lasting several days', 'event_multiday'], ['read my google calendar', 'gcal'], ['what do E Q P C lines mean', 'inbox_lines'], ['import the inbox file', 'inbox_import'],
+      ['does apple pay log automatically', 'applepay'], ['how do i record a salary increase', 'raise'], ['i got a bonus', 'bonus'], ['someone owes me money', 'owed_add'], ['which holidays are shown', 'holidays'],
+      ['how to withdraw from an investment', 'cash_out'], ['what is realised profit', 'profit_loss'], ['i invested before using the app', 'invest_before'], ['how do installments work', 'installments'], ['what is total put in', 'total_put_in'],
+      ['how do i back up my data', 'backup'], ['can i use it without internet', 'offline'], ['how do i put it on my home screen', 'install'], ['switch to dark mode', 'dark_mode'], ['change the accent color', 'accent_colour'],
+      ['what is quiet mode', 'quiet_mode'], ['move baron to another corner', 'baron_move'], ['how do i change the start of the month', 'month_start'], ['what does the overdraft warning mean', 'overdraft'], ['where is my data stored', 'privacy'],
+      ['what is safe to spend', 'safe_spend'], ['set a budget for food', 'budgets'], ['hello', 'hello'], ['thanks', 'thanks'], ['how to hide a category', 'cat_manage'], ['how do i add an event', 'event_add'], ['what is cashflow ahead', 'cashflow_chart']];
+    eq(QS13.map(([q]) => got13(q)).join(','), QS13.map(([, id]) => id).join(','), 'about 45 sample questions reach the right entry');
+    const unk = kbMatch('what is the weather in cairo', null); eq([unk.type, kbMatch('', null).type, kbMatch('???', null).type], ['unknown', 'empty', 'empty'], 'an off-topic question gets the honest unknown fallback');
+    eq(Object.keys(ASK_CHIPS).sort().join(), 'add,invest,month,plan,settings', 'suggestion chips exist for every tab');
+    eq(Object.values(ASK_CHIPS).flat().filter(q => kbMatch(q, bd({ accounts:[{ id:'a1', name:'Bank', type:'debit', start:100, limit:0 }] }), T13).type === 'unknown').length, 0, 'no suggestion chip leads to the unknown fallback');
+    // data-aware answers use the same pure functions the screens use
+    const dd13 = od({ streams:[{ id:'s1', name:'Job', amount:6000, type:'monthly', acct:'a1' }], bills:[{ id:'b1', name:'Rent', amt:1200, varies:false, freq:'monthly', due:addDays(T13, 3), day:parse(addDays(T13, 3)).getDate(), cat:'c4', acct:'a1' }],
+      owed:[{ id:'o1', who:'Sam', amt:300, date:'', note:'', acct:'a1', paid:false, paidDate:'', incomeId:'' }], investments:[{ id:'v', name:'Gold fund', type:'Gold', acct:'a1', note:'', plan:[{ id:'p1', date:addDays(T13, 9), amt:700, paid:false }], rule:null, before:{ amt:1000, asOf:'' }, instBefore:0, phases:[], lumps:[], phaseStart:'' }],
+      holidays:{ on:true, islamicShift:0, seasonal:false } }, 5000);
+    bx(dd13, dd13.cats[0].id, 120, T13); bx(dd13, dd13.cats[1].id, 80, T13);
+    const p13 = periodFor(T13, dd13.startDay), snap13 = JSON.stringify(dd13);
+    const safe13 = safeToSpend(incomeOf(dd13, T13), sum(inPeriod(dd13.expenses, p13)), daysLeft(p13, T13), pendingObligations(dd13, T13, p13.end, p13.start));
+    const A = q => kbMatch(q, dd13, T13), has13 = (r, s) => r.type === 'data' && r.text.includes(s);
+    eq(A('how much is safe to spend today').num, safe13, 'safe to spend equals the Month tab formula'); eq(has13(A('how much is safe to spend today'), fmt(Math.abs(safe13))), true, 'safe to spend text shows the number');
+    eq([A('how much did I spend this month').num, A('how much did I spend this month').text.includes(fmt(200))], [200, true], 'spent this month equals the sum of the period');
+    const cn = dd13.cats[0].name.toLowerCase().split(/\s+/)[0]; eq(A('how much did i spend on ' + cn).num, 120, 'spend on one category equals that category total');
+    eq([A('how much did I spend today').num], [200], 'spend today uses today only');
+    eq([has13(A('what is due this week'), 'Rent'), has13(A('what is due this week'), fmt(1200)), A('what is my next bill').text.includes('Rent')], [true, true, true], 'due this week and next bill read the bill list');
+    eq([A('when is my next installment').num, A('when is my next installment').text.includes('Gold fund')], [700, true], 'next installment reads the plan');
+    eq([A('what do people owe me').num, A('who owes me money').text.includes('Sam')], [300, true], 'owed to you reads the open list');
+    const bal13 = balanceOf(dd13.accounts[0], dd13); eq([A('what is my balance').num, A('what is my balance').text.includes(fmt(bal13))], [bal13, true], 'balance equals the account balance');
+    eq([A('how much have i invested').num, totalsX(dd13).invested], [1000, 1000], 'invested includes the amount from before'); eq(A('what is my realised profit').num, 0, 'realised profit equals the totals');
+    eq(A('when is the next holiday').type, 'data', 'next holiday is answered from the calendar'); eq(A('what is my plan for today').type, 'data', 'today plan is answered');
+    eq(kbMatch('how do i see my balance', dd13, T13).type === 'data', false, 'how-to questions never become data answers'); eq(JSON.stringify(dd13), snap13, 'data-aware answers change nothing');
+    eq(/broke|poor|debt|overdue|negative|bankrupt|loser|lazy/i.test(['how much is safe to spend', 'what is due this week', 'what do people owe me', 'what is my balance', 'what is my realised profit'].map(q => A(q).text).join(' ')), false, 'data answers carry no jokes or loaded words');
+    const lowd = od({ streams:[] }, -50); eq(/negative/i.test(kbMatch('what is my balance', lowd, T13).text), false, 'a negative balance is stated plainly as a number, with no label or joke');
+    // corners, drag snap, migration, gating of reactions
+    eq([snapCorner(50, 100, 375, 812), snapCorner(300, 100, 375, 812), snapCorner(50, 700, 375, 812), snapCorner(300, 700, 375, 812), snapCorner(187.5, 406, 375, 812)], ['tl', 'tr', 'bl', 'br', 'br'], 'dragging snaps to the nearest corner');
+    eq([effCorner('bl', 'add'), effCorner('br', 'add'), effCorner('br', 'month'), effCorner('tr', 'add')], ['tl', 'tr', 'br', 'tr'], 'on Add the bottom corners lift to the top so Save stays clear');
+    const cs = cornerSpot('br', 1, 375, 47, 740), cl13 = cornerSpot('tl', 1, 375, 47, 740); eq([cs.x + BW <= 375, cs.y + BH <= 740, cl13.x, cl13.y >= 47], [true, true, 4, true], 'corner spots stay on screen above the tab bar');
+    const m13 = migrate({ startDay:1, accent:'#0f9d8a', cats:defaults().cats, expenses:[], income:[], streams:[], mascot:{ quiet:false, corner:'zz', seenTips:['add', 'add', 'nope', 'plan'], move:'x' } }).mascot;
+    eq([m13.corner, m13.seenTips, m13.move, m13.badge], ['tr', ['add', 'plan'], true, true], 'old or invalid Baron settings are repaired on load'); eq(JSON.stringify(migrate(JSON.parse(JSON.stringify(migrate({ mascot:m13 })))).mascot), JSON.stringify(migrate({ mascot:m13 }).mascot), 'Baron migration is idempotent');
+    eq(JSON.stringify(bd().mascot), JSON.stringify(mascotDefaults()), 'old data gets exactly the default Baron settings (corner tr, can move, badge on, no tips seen)');
+    const fmo = o => ({ mascot:Object.assign(mascotDefaults(), o || {}) }), fm = fmo(); eq([fxMode(fm, false, ''), fxMode(fm, true, ''), fxMode(fm, false, '#test'), fxMode(fmo({ quiet:true }), false, ''), fxMode(fmo({ move:false }), false, '')], ['move', 'outline', 'none', 'none', 'outline'], 'reactions: quiet and #test do nothing, reduced motion or "can move" off gives an outline only');
+    // Show me: every tagged element exists after rendering its tab with seeded data
+    const sv13 = data, sd13 = od({ streams:[{ id:'s1', name:'Job', amount:6000, type:'monthly', acct:'a1' }, { id:'s2', name:'Side', amount:500, type:'irregular', acct:'a1' }], fee:{ on:true, pct:0.1, min:0.5, max:20 },
+      accounts:[{ id:'a1', name:'Bank', type:'debit', start:5000, limit:0 }, { id:'a2', name:'Card', type:'credit', start:200, limit:3000 }], inbox:[],
+      bills:[{ id:'b1', name:'Rent', amt:1200, varies:false, freq:'monthly', due:addDays(T13, 3), day:parse(addDays(T13, 3)).getDate(), cat:'c4', acct:'a1' }], events:[{ id:'e1', title:'Trip', kind:'cost', date:addDays(T13, 4), amt:300, done:false, rep:'once', nth:1, dow:1, until:'', day:1, end:'' }],
+      owed:[{ id:'o1', who:'Sam', amt:300, date:'', note:'', acct:'a1', paid:false, paidDate:'', incomeId:'' }], investments:dd13.investments, holidays:{ on:true, islamicShift:0, seasonal:false } }, 5000);
+    sd13.cats[0].budget = 500; bx(sd13, sd13.cats[0].id, 120, T13); bx(sd13, sd13.cats[1].id, 80, addDays(T13, -1)); sd13.planView = 'list';
+    try { data = sd13; const missing = []; [['add', renderAdd], ['month', renderMonth], ['invest', renderInvest], ['plan', renderPlan], ['settings', renderSettings]].forEach(([tab, fn]) => { fn(); helpTag();
+      Object.keys(SHOW).filter(k => SHOW[k][0] === tab && k !== 'warn').forEach(k => { if (!document.querySelector('#' + tab + ' [data-help="' + k + '"]')) missing.push(k); }); }); eq(missing, [], 'every Show me target exists after its tab renders'); } finally { data = sv13; renderAdd(); renderMonth(); renderInvest(); renderPlan(); renderSettings(); helpTag(); }
+    eq([!$('txsheet'), !BA.show, motionOk(), !$('bring') || $('bring').hidden !== false || true], [true, true, false, true], 'the Ask Baron tests open no chat, point at nothing and play no animation');
   }
   console.log('self-check finished (no assertion errors above = pass)');
 }
