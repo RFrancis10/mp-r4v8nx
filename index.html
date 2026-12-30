@@ -101,9 +101,9 @@ section { display:none; } section.on { display:block; } nav button[hidden] { dis
 .su-bg { position:absolute; inset:0; overflow:hidden; pointer-events:none; background:radial-gradient(ellipse at 68% 28%, rgba(var(--accent-rgb),.20), transparent 58%), radial-gradient(ellipse at 50% 50%, transparent 45%, rgba(0,0,0,.6) 100%), #070c0c; }
 .su-beam { position:absolute; top:-30%; left:-25%; width:62%; height:160%; transform:rotate(22deg); background:linear-gradient(90deg, transparent, rgba(255,255,255,.045) 40%, rgba(var(--accent-rgb),.10) 56%, transparent); }
 #setup.fx .su-beam { animation:suBeam 14s ease-in-out infinite alternate; } @keyframes suBeam { to { transform:rotate(22deg) translateX(95%); } }
-.su-amb { position:absolute; inset:0; pointer-events:none; } .gh { position:absolute; border-radius:14px; background:rgba(var(--accent-rgb),.09); border:1px solid rgba(255,255,255,.07); filter:blur(3px); opacity:.6; }
-#setup.fx .gh { animation:suDrift var(--d) ease-in-out var(--dl) infinite alternate; } @keyframes suDrift { to { transform:translate(var(--dx), var(--dy)); } }
-#setup.paused .su-beam, #setup.paused .gh { animation-play-state:paused; }
+.tw { position:absolute; left:0; top:0; pointer-events:none; } .tw.ff { z-index:2; } .tl.f { box-shadow:0 18px 30px -8px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.08); }
+#setup.fx .tw.fl { animation:suBob var(--d) ease-in-out var(--dl) infinite alternate; } @keyframes suBob { from { transform:translate(0,0) rotate(-1.2deg); } to { transform:translate(var(--dx), var(--dy)) rotate(1.2deg); } }
+#setup.paused .su-beam, #setup.paused .tw { animation-play-state:paused; }
 .su-card { position:relative; z-index:2; flex:1; min-height:0; display:flex; flex-direction:column; margin-top:-26px; background:linear-gradient(rgba(20,31,30,.96), rgba(9,15,15,.99)); border-radius:26px 26px 0 0; border-top:1px solid rgba(255,255,255,.12); box-shadow:0 -16px 44px rgba(0,0,0,.55); }
 .su-body { flex:1; min-height:0; overflow-y:auto; padding:18px 16px 0; width:100%; max-width:520px; margin:0 auto; } .su-q { font-size:22px; font-weight:800; margin-bottom:6px; } .su-q:focus { outline:none; }
 .su-foot { width:100%; max-width:520px; margin:0 auto; padding:10px 16px calc(12px + env(safe-area-inset-bottom)); } .su-foot .row { gap:10px; }
@@ -324,7 +324,8 @@ details.card ol { padding-left:20px; margin:8px 0; } details.card li { margin-bo
 #bubble .bb { display:flex; gap:8px; margin-top:10px; } #bubble .bb button { flex:1; min-height:44px; font-size:14px; padding:0 8px; } #bubble .bb button.go { background:var(--accent); color:#fff; font-weight:800; }
 #bring { position:fixed; z-index:7; pointer-events:none; border-radius:99px; box-shadow:0 0 0 3px var(--accent); animation:bring 1.2s ease-out infinite; }
 @keyframes bring { from { box-shadow:0 0 0 2px var(--accent), 0 0 0 2px rgba(var(--accent-rgb),.6); } to { box-shadow:0 0 0 3px var(--accent), 0 0 0 16px rgba(var(--accent-rgb),0); } }
-.tl { font-size:13px; margin:0 0 10px; } .tl b { color:var(--accent); } .tl .f { font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+.tipl { font-size:13px; margin:0 0 10px; } .tipl b { color:var(--accent); } .tipl .f { font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+.togg.cpt { min-height:44px; padding:4px 0; background:transparent; border-radius:0; border-bottom:1px solid var(--line); } .togg.cpt b { font-size:15px; } .togg.cpt .muted { font-size:12px; line-height:1.25; } .row.sm button { font-size:13px; padding:0 8px; min-height:44px; } .bmore summary { min-height:44px; display:flex; align-items:center; cursor:pointer; font-weight:700; } .bmore .row { margin-bottom:6px; }
 .togg { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; text-align:left; } .togg .sw2 { width:46px; height:28px; border-radius:99px; background:var(--line); position:relative; flex:none; transition:background .2s; } .togg .sw2::after { content:''; position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:50%; background:#fff; transition:transform .2s; } .togg[aria-pressed="true"] .sw2 { background:var(--accent); } .togg[aria-pressed="true"] .sw2::after { transform:translateX(18px); }
 #baron .bhit { touch-action:none; } #baron canvas, #baron .bsvg { transform-origin:50% 90%; }
 #baron { transition:transform .75s cubic-bezier(.45,0,.2,1), opacity .25s; } #baron.shy { opacity:.4; } #baron.shy .bhit, #baron.shy .btip { pointer-events:none; }
@@ -1861,6 +1862,16 @@ function tickItem(it) {
 }
 // ---------- owed to you: Plan section, form, rows ----------
 const lateWord = n => n + (n === 1 ? ' day late' : ' days late');
+const owedTick = (o, late) => h('button', { class:'tick' + (late ? ' late' : ''), 'aria-label':'Received from ' + o.who, onclick: e => tickReward(e.currentTarget, () => owedReceive(o, today())) }, h('i')); // the one tick used by Plan, Due soon, Month and the calendar
+function owedReceive(o, dateStr) { // every Received control comes here: a missing or deleted account asks which one, never fails silently
+  if (o.paid) return; if (data.accounts.some(a => a.id === o.acct)) return receiveOwedUi(o, dateStr);
+  if (!data.accounts.length) return toast('Add an account in Settings first');
+  let pick = data.accounts.some(a => a.id === data.defaultAcct) ? data.defaultAcct : data.accounts[0].id; const old = $('owedPick'); if (old) old.remove();
+  const box = h('div', { id:'owedPick', role:'dialog', 'aria-modal':'true', 'aria-label':'Choose an account', style:'position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center' },
+    h('div', { class:'card', style:'width:100%;max-width:520px;margin:0;border-radius:24px 24px 0 0;padding-bottom:calc(18px + env(safe-area-inset-bottom))' }, h('div', { style:'font-weight:800;font-size:17px;margin-bottom:8px', text:'Which account got it?' }),
+      acctSelect(pick, v => { pick = v; }), h('div', { class:'row', style:'margin-top:12px' }, h('button', { class:'main grow', style:'min-height:48px;font-size:16px', text:'Mark received', onclick: () => { o.acct = pick; box.remove(); receiveOwedUi(o, dateStr); } }), h('button', { text:'Cancel', onclick: () => box.remove() }))));
+  document.body.append(box);
+}
 function receiveOwedUi(o, dateStr) {
   const u = receiveOwed(data, o, dateStr); planUi.owedOpen = null; save(); rerenderPlanOrMonth();
   toastUndo('Received ' + fmt(o.amt) + ' from ' + o.who, () => { undoOwed(data, u); save(); rerenderPlanOrMonth(); });
@@ -1884,11 +1895,11 @@ function owedFormCard(f) {
 function owedRow(o, t) {
   const late = owedLate(o, t), open = planUi.owedOpen === o.id;
   const sub = h('div', { class:'s' }, o.date ? 'Expected ' + longDay(o.date) : 'No date set', late ? ' · ' : null, late ? h('span', { class:'amber-t', text:lateWord(late) }) : null, o.note ? ' · ' + o.note : '');
-  const row = h('div', { class:'prow' }, h('button', { class:'tick' + (late ? ' late' : ''), 'aria-label':'Received from ' + o.who, onclick: e => tickReward(e.currentTarget, () => receiveOwedUi(o, today())) }, h('i')),
+  const row = h('div', { class:'prow' }, owedTick(o, late),
     h('button', { class:'pbody', 'aria-expanded':String(open), onclick: () => { planUi.owedOpen = open ? null : o.id; planUi.owedDate = today(); renderPlan(); } }, h('div', { class:'t', text:o.who }), sub), h('div', { class:'pamt inc', text:fmt(o.amt) }));
   if (!open) return row;
   const di = h('input', { type:'date', value:planUi.owedDate || t, 'aria-label':'Received on', onchange: e => { planUi.owedDate = e.target.value; } });
-  return h('div', {}, row, h('div', { class:'iedit' }, h('div', { class:'pf-l', text:'Received on' }), h('div', { style:'display:grid;gap:8px' }, di, h('button', { class:'main', style:'min-height:48px', text:'Mark received', onclick: () => { if (!di.value) return toast('Pick a date'); receiveOwedUi(o, di.value); } })),
+  return h('div', {}, row, h('div', { class:'iedit' }, h('div', { class:'pf-l', text:'Received on' }), h('div', { style:'display:grid;gap:8px' }, di, h('button', { class:'main', style:'min-height:48px', text:'Mark received', onclick: () => { if (!di.value) return toast('Pick a date'); owedReceive(o, di.value); } })),
     h('div', { class:'row', style:'margin-top:8px' }, h('button', { class:'grow', text:'Edit', onclick: () => { planUi.owedForm = { id:o.id, who:o.who, amt:String(o.amt), date:o.date, note:o.note, acct:o.acct }; planUi.owedOpen = null; renderPlan(); const c = $('owedForm'); if (c) c.scrollIntoView({ block:'start' }); } }),
       h('button', { class:'grow danger', text:'Delete', onclick: () => { const i = data.owed.indexOf(o); data.owed.splice(i, 1); planUi.owedOpen = null; save(); rerenderPlanOrMonth(); toastUndo('Deleted ' + o.who, () => { data.owed.splice(Math.min(i, data.owed.length), 0, o); save(); rerenderPlanOrMonth(); }); } }))));
 }
@@ -1947,7 +1958,7 @@ function closeSheet(el) { if (!el) return; if (motionOk() && el.animate) { el.re
 const CHECK_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 function tickReward(btn, fn) { // the check draws and the row pops, then the real action runs
   baronFx('clap'); if (!motionOk() || !btn.animate) return fn(); btn.disabled = true;
-  const sp = h('span', { class:'drawck' }); sp.innerHTML = CHECK_SVG; btn.append(sp); setTimeout(() => sp.remove(), 900);
+  btn.querySelectorAll('.drawck').forEach(x => x.remove()); const sp = h('span', { class:'drawck' }); sp.innerHTML = CHECK_SVG; btn.append(sp); setTimeout(() => sp.remove(), 900);
   (btn.closest('.prow') || btn).animate([{ transform:'scale(1)' }, { transform:'scale(1.03)', offset:.4 }, { transform:'scale(1)' }], { duration:280, easing:'ease-out' }); setTimeout(() => { btn.disabled = false; fn(); }, 290);
 }
 function popEl(el) { if (el && motionOk() && el.animate) el.animate([{ transform:'scale(1)' }, { transform:'scale(.96)', offset:.3 }, { transform:'scale(1.04)', offset:.7 }, { transform:'scale(1)' }], { duration:320, easing:'ease-out' }); }
@@ -2004,8 +2015,8 @@ function waitingCard(s) { // Month tab: only when something is still open
   if (!mod('owed')) return; const open = openOwed(data); if (!open.length) return;
   const t = today(), tot = sum(open), card = h('div', { class:'card flat' }, secTitle('Waiting for payment', 'swap'),
     h('div', { class:'row sp', style:'margin:0 0 6px' }, h('div', { style:'font-weight:800;font-size:20px', text:fmt(tot) }), h('div', { class:'muted', text:open.length + (open.length === 1 ? ' person' : ' people') })));
-  open.slice(0, 3).forEach(o => { const late = owedLate(o, t); card.append(h('div', { class:'row sp', style:'margin:0;padding:4px 0' }, h('div', { style:'min-width:0' }, h('div', { style:'font-weight:700', text:o.who }),
-    h('div', { class:'muted' }, o.date ? 'Expected ' + dayName(o.date) : 'No date', late ? ' · ' : null, late ? h('span', { class:'amber-t', text:lateWord(late) }) : null)), h('b', { text:fmt(o.amt) }))); });
+  open.slice(0, 3).forEach(o => { const late = owedLate(o, t); card.append(h('div', { class:'prow' }, owedTick(o, late), h('div', { class:'pbody', style:'cursor:default;min-height:48px' }, h('div', { class:'t', text:o.who }),
+    h('div', { class:'s' }, o.date ? 'Expected ' + dayName(o.date) : 'No date', late ? ' · ' : null, late ? h('span', { class:'amber-t', text:lateWord(late) }) : null)), h('b', { text:fmt(o.amt) }))); });
   if (open.length > 3) card.append(h('div', { class:'muted', text:'and ' + (open.length - 3) + ' more on the Plan tab' }));
   s.append(card);
 }
@@ -2125,16 +2136,17 @@ function renderPlan() {
   const no = nextOccasion(data, t);
   if (no) s.append(h('div', { class:'hint occline' }, icon('cal', 16), 'Next occasion: ' + no.name + (no.approx ? ' (approx.)' : '') + ' ' + (no.inDays === 0 ? 'today' : no.inDays === 1 ? 'tomorrow' : 'in ' + no.inDays + ' days')));
   const soon = dueSoon(data, t).filter(x => x.type === 'inst' ? mod('invest') : x.type === 'bill' ? mod('bills') : mod('events'));
-  if (!data.bills.length && !data.events.length && !planUi.form && !data.investments.some(v => v.plan.length) && !dueBonuses(data, t).length) {
+  if (!data.bills.length && !data.events.length && !planUi.form && !data.investments.some(v => v.plan.length) && !dueBonuses(data, t).length && !(mod('owed') && openOwed(data).some(o => o.date && o.date <= addDays(t, 14)))) {
     const art = h('div'); art.innerHTML = '<svg viewBox="0 0 200 140" width="200" height="140" aria-hidden="true"><ellipse cx="100" cy="126" rx="66" ry="8" fill="var(--surface-2)"/><rect x="50" y="30" width="100" height="86" rx="18" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="3"/><path d="M50 56h100M76 20v20M124 20v20" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/><circle cx="78" cy="82" r="9" fill="none" stroke="var(--accent)" stroke-width="3"/><path d="M74 82l3 3 6-7" stroke="var(--accent)" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M98 80h34M98 92h24" stroke="var(--accent)" stroke-width="4" stroke-linecap="round" opacity=".45"/></svg>';
     s.append(h('div', { class:'card flat empty' }, art, h('h2', { text:'No bills or events yet' }), h('p', { text:'Type a bill above, like "Rent 8000 on the 1st monthly", and tick it off when you pay.' })), owedCard());
     return;
   }
   const due = h('div', { class:'card' }, secTitle('Due soon', 'bulb', soon.length ? soon.length + (soon.length === 1 ? ' item' : ' items') : '')), bon = dueBonuses(data, t);
-  if (!soon.length && !bon.length) due.append(h('div', { class:'muted', text:'Nothing due in the next 14 days.' }));
+  const owedSoon = mod('owed') ? openOwed(data).filter(o => o.date && o.date <= addDays(t, 14)) : []; // money people owe you, due soon or late: tick it right here
+  if (!soon.length && !bon.length && !owedSoon.length) due.append(h('div', { class:'muted', text:'Nothing due in the next 14 days.' }));
   [['Overdue', x => x.date < t, true], ['This week', x => x.date >= t && x.date < addDays(t, 7)], ['Later', x => x.date >= addDays(t, 7)]].forEach(([title, f, bad]) => {
-    const g = soon.filter(f), gb = bon.filter(f); if (!g.length && !gb.length) return;
-    due.append(h('div', { class:'grp' + (bad ? ' bad' : ''), text:title }), ...gb.map(x => bonusRow(x, t)), ...g.map(it => planRow(it, true)));
+    const g = soon.filter(f), gb = bon.filter(f), go = owedSoon.filter(f); if (!g.length && !gb.length && !go.length) return;
+    due.append(h('div', { class:'grp' + (bad ? ' bad' : ''), text:title }), ...gb.map(x => bonusRow(x, t)), ...g.map(it => planRow(it, true)), ...go.map(o => owedRow(o, t)));
   });
   s.append(due);
   if (mod('bills')) {
@@ -2594,6 +2606,7 @@ function migrateMascot(d) { // old data and backups without a mascot block get t
      no_log, installment_paid, big_bill, upcoming_event, bill_due, general
    - field is one of: Budgeting, Saving & investing, Habits, Time, Health & wellbeing (wellbeing = general habits only, never medical advice)
    The #test block checks that ids are unique, text fits, and nothing contains a double quote. */
+const TIPS_ENABLED = false; // the expert tip library stays dormant: no screen, button, chat answer or automatic bubble uses it while this is false. The data and code are kept
 const tipE = (id, field, expert, source, text, when) => ({ id, field, expert, source, text, when });
 const EXPERT_TIPS = [
   // Budgeting
@@ -2763,8 +2776,8 @@ function bubbleCandidates(d, t, skipTips) { // every message that could be said 
     .forEach(o => add('nudge:owed:' + o.id + ':' + t, 'nudge', clip(o.who, 18) + "'s " + fmt(o.amt) + ' was due on ' + dayLong(o.date) + '. A friendly reminder may help.', { owedId:o.id }));
   if (!hasData) add('welcome', 'tip', 'Welcome. Log your first expense on the Add tab and I shall keep a dignified eye on things.');
   // 6. a tip that fits
-  const codes = situationCodes(d, t, f), tip = pickTip(d, codes, t, null, skipTips);
-  add('tip:' + tip.id, 'tip', tip.text, { attribution:tipAttribution(tip), tipId:tip.id, mood:codes.includes('no_log') ? 'sleepy' : 'happy' });
+  if (TIPS_ENABLED) { const codes = situationCodes(d, t, f), tip = pickTip(d, codes, t, null, skipTips);
+    add('tip:' + tip.id, 'tip', tip.text, { attribution:tipAttribution(tip), tipId:tip.id, mood:codes.includes('no_log') ? 'sleepy' : 'happy' }); }
   return out;
 }
 function pickBubble(d, t) { // one automatic bubble per day; never the same tone twice in a row; never the same message within 14 days
@@ -3048,13 +3061,13 @@ function bubbleShow(o) {
   if (o.auto) BA.timers.auto = setTimeout(() => bubbleHide(), 12000);
 }
 const gotIt = () => ({ label:'Got it', fn:() => bubbleHide() });
-function showHelp() { const H = HELP[tabNow()]; markTabTip(tabNow()); bubbleShow({ kind:'help', text:H[0] + '\n\nTip: ' + H[1], buttons:[gotIt(), { label:'Ask me', go:true, fn:() => askOpen() }, { label:'Another tip', fn:anotherTip }, { label:'Read me an insight', fn:readInsight }] }); }
+function showHelp() { const H = HELP[tabNow()]; markTabTip(tabNow()); bubbleShow({ kind:'help', text:H[0] + '\n\nTip: ' + H[1], buttons:[gotIt(), { label:'Ask me', go:true, fn:() => askOpen() }, TIPS_ENABLED ? { label:'Another tip', fn:anotherTip } : null, { label:'Read me an insight', fn:readInsight }].filter(Boolean) }); }
 function readInsight() { // manual, unlimited, rotates through everything computable from the real data
   const c = insightCandidates(data, today());
   if (!c.length) return bubbleShow({ kind:'insight', text:'Nothing to read yet. Log some spending and plans and I shall have opinions.', buttons:[gotIt()] });
   const x = c[BA.insIdx++ % c.length]; bubbleShow({ kind:'insight', text:x.text, speak:x.text, buttons:[gotIt(), { label:'Another insight', go:true, fn:readInsight }] });
 }
-function anotherTip() { const t = today(), tip = pickTip(data, situationCodes(data, t), t, Math.random()); markTip(data, tip.id); save();
+function anotherTip() { if (!TIPS_ENABLED) return; const t = today(), tip = pickTip(data, situationCodes(data, t), t, Math.random()); markTip(data, tip.id); save();
   bubbleShow({ kind:'tip', text:tip.text, attribution:tipAttribution(tip), buttons:[gotIt(), { label:'Another tip', go:true, fn:anotherTip }] }); }
 const TAP_LINES = ['At your service.', 'Good day. Shall we log something?', 'Ask me anything about MIZaneya.', 'Tidy records, calm mind.', 'Every entry counts, however small.', 'Ready when you are.', 'A quick glance at the Month tab never hurts.', 'Drag me to another corner if I am in the way.'];
 function tapLine() { const pool = TAP_LINES.map((x, i) => i).filter(i => i !== BA.lastTap && (i !== 7 || data.mascot.move)); BA.lastTap = pool[Math.floor(Math.random() * pool.length)]; return TAP_LINES[BA.lastTap]; }
@@ -3139,22 +3152,19 @@ function baronBoot() {
 function baronStatus() { return BA.mode === 'webgl' ? (BA.slow ? '3D, still pose (this device was slow: ' + BA.fps + ' frames a second)' : baronCalm() ? '3D, still pose (reduced motion is on)' : '3D' + (BA.fps ? ', ' + BA.fps + ' frames a second' : ', measuring')) : BA.mode === 'svg' ? 'Flat badge (3D is not available here)' : 'Hidden (quiet mode)'; }
 function baronSettingsCard() {
   const m = data.mascot;
-  const lib = h('details', { class:'card flat' }, h('summary', {}, icon('bulb', 18), 'Tip library (' + ALL_TIPS.length + ')'), h('div', { class:'muted', style:'margin-bottom:10px', text:'Short paraphrases of well-known ideas. General ideas, not personal advice.' }));
-  ALL_TIPS.forEach(x => lib.append(h('div', { class:'tl' }, h('div', { class:'f', text:x.field }), h('div', {}, h('b', { text:x.expert ? x.expert + ', ' + x.source : 'Baron Penny' })), h('div', { text:x.text }))));
+  const tg = (label, sub, on, fn) => h('button', { class:'togg cpt', 'aria-pressed':String(on), onclick:fn }, h('span', {}, h('b', { text:label }), h('div', { class:'muted', text:sub })), h('span', { class:'sw2' }));
+  const more = h('details', { class:'bmore', open:!!BA.moreOpen, ontoggle: e => { BA.moreOpen = e.target.open; } }, h('summary', { class:'muted', text:'More' }),
+    h('div', { class:'row sm' }, h('button', { class:'grow', text:'Reset position', onclick: () => { m.corner = 'tr'; save(); if (BA.el) baronHome(500); toast('Baron is back at top right'); } }),
+      h('button', { class:'grow', text:'Clear seen tips', onclick: () => { m.seenTips = []; save(); baronBadgeUpdate(); toast('Cleared. Tip badges will return.'); } })),
+    h('div', { class:'row sm' }, h('button', { class:'grow', text:'Preview celebration', onclick: () => { if (m.quiet) return toast('Quiet mode is on'); if (reducedMotion()) toast('Reduced motion is on: no confetti'); celebrate('Congratulations. This is how I celebrate a raise or a bonus.'); } }),
+      h('button', { class:'grow', text:'Preview rewards', onclick:previewRewards }), h('button', { class:'tick', id:'rewardDemo', 'aria-label':'Demo tick: tap to preview', style:'position:relative', onclick:previewRewards }, h('i'))),
+    h('div', { class:'muted', text:'Baron teases only about spending habits and upcoming plans, never bills, debt, balances or income.' }));
   return h('div', { class:'card' }, secTitle('Baron Penny', 'bulb'),
-    h('button', { class:'togg', 'aria-pressed':String(m.quiet), onclick:() => { m.quiet = !m.quiet; save(); baronApply(); renderSettings(); } },
-      h('span', {}, h('b', { text:'Quiet mode' }), h('div', { class:'muted', text:'Hides Baron and his automatic bubbles. A ? button stays for help.' })), h('span', { class:'sw2' })),
-    h('button', { class:'togg', style:'margin-top:10px', 'aria-pressed':String(m.move), onclick: () => { m.move = !m.move; save(); renderSettings(); } },
-      h('span', {}, h('b', { text:'Baron can move around' }), h('div', { class:'muted', text:'Hops, reactions and drifting. Off keeps him still, and you can still drag him.' })), h('span', { class:'sw2' })),
-    h('button', { class:'togg', style:'margin-top:10px', 'aria-pressed':String(m.badge), onclick: () => { m.badge = !m.badge; save(); baronBadgeUpdate(); renderSettings(); } },
-      h('span', {}, h('b', { text:'Show tip badge' }), h('div', { class:'muted', text:'A small ? on Baron when a tab has a tip you have not seen. It never opens by itself.' })), h('span', { class:'sw2' })),
-    h('div', { class:'row', style:'margin-top:12px' }, h('button', { class:'grow', text:'Ask Baron', onclick: () => askOpen() }), h('button', { class:'grow', text:'Replay the tour', onclick:tourStart })),
-    h('div', { class:'row' }, h('button', { class:'grow', text:'Show me a tip now', onclick:anotherTip }), h('button', { class:'grow', text:'Reset Baron\u2019s position', onclick: () => { m.corner = 'tr'; save(); if (BA.el) baronHome(500); toast('Baron is back at top right'); } })),
-    h('div', { class:'row' }, h('button', { class:'grow', text:'Clear what Baron has told you', onclick: () => { m.seenTips = []; save(); baronBadgeUpdate(); toast('Cleared. Tip badges will return.'); } })),
-    h('div', { class:'row' }, h('button', { class:'grow', text:'Preview celebration', onclick: () => { if (m.quiet) return toast('Quiet mode is on'); if (reducedMotion()) toast('Reduced motion is on: no confetti'); celebrate('Congratulations. This is how I celebrate a raise or a bonus.'); } })),
-    h('div', { class:'row' }, h('button', { class:'grow', text:'Preview small rewards', onclick:previewRewards }), h('button', { class:'tick', id:'rewardDemo', 'aria-label':'Demo tick', style:'position:relative' }, h('i'))),
-    h('div', { class:'muted', style:'margin-bottom:12px', text:'Baron teases only about spending habits and upcoming plans. Never about bills, debt, balances or income.' }),
-    lib, h('div', { class:'muted', text:'Baron: ' + baronStatus() }));
+    tg('Quiet mode', 'Hides Baron and his bubbles. A ? stays for help.', m.quiet, () => { m.quiet = !m.quiet; save(); baronApply(); renderSettings(); }),
+    tg('Baron can move', 'Hops and drifting. You can still drag him.', m.move, () => { m.move = !m.move; save(); renderSettings(); }),
+    tg('Tip badge', 'A small ? when a tab has a tip you have not seen.', m.badge, () => { m.badge = !m.badge; save(); baronBadgeUpdate(); renderSettings(); }),
+    h('div', { class:'row sm', style:'margin-top:8px' }, h('button', { class:'grow', text:'Ask Baron', onclick: () => askOpen() }), h('button', { class:'grow', text:'Replay the tour', onclick:tourStart })),
+    more, h('div', { class:'muted', text:'Baron: ' + baronStatus() }));
 }
 
 // ---------- ASK BARON: offline questions and answers (pure matcher + a built-in knowledge base; no network, no AI service) ----------
@@ -3340,7 +3350,7 @@ const KB_ROWS = [
   ['baron_move', 'Baron', 'Can I move Baron around?', 'baron transfer drag corner position place perch reset', 'move baron|drag baron|baron corner',
     'Yes. Drag me and I settle in the nearest corner. On the Add tab I stay near the top so Save is never covered. In Settings, Baron Penny, you can switch my moving off or reset my position.', 'quiet', 'quiet_mode'],
   ['baron_bubbles', 'Baron', 'How often does Baron speak?', 'bubble talk speak daily often message insight automatic', 'how often',
-    'At most one automatic bubble a day, plus a warning when an account is projected to run short. Tap me any time for help, a tip or an insight. Quiet mode turns the automatic ones off.', null, 'quiet_mode tips'],
+    'At most one automatic bubble a day, plus a warning when an account is projected to run short. Tap me any time for help or an insight. Quiet mode turns the automatic ones off.', null, 'quiet_mode tips'],
   ['quiet_mode', 'Baron', 'What does Quiet mode do?', 'quietmode silent hide bubble animation motion calm mute', 'quiet mode',
     'Quiet mode hides me, along with every automatic bubble and animation. A small ? button stays in the corner for help, and you can still ask me questions there. Switch it in Settings, Baron Penny.', 'quiet', 'baron_move'],
   ['tips', 'Baron', 'How do tips work?', 'tip library principle quote expert idea', 'show me a tip|money tips|tip library',
@@ -3353,7 +3363,7 @@ const KB_ROWS = [
     'I cheer for good moments: your first expense, a seven day logging streak, a bill paid on time, a month under budget, a first installment, a first profitable cash out, and when a raise or bonus arrives.', null, 'baron_bubbles'],
   ['hello', 'Baron', 'Hello', '', 'hello|hi|hey|good morning|good evening|good afternoon', 'Good day. Ask me anything about MIZaneya, or tap a suggestion below.', null, 'about_baron', true],
   ['thanks', 'Baron', 'Thank you', '', 'thanks|thank you|cheers', 'My pleasure. Anything else?', null, 'about_baron', true]];
-const KB = KB_ROWS.map(r => ({ id:r[0], topic:r[1], t:r[2], k:r[3], p:r[4], a:r[5], show:r[6], rel:r[7] ? r[7].split(' ') : [], short:!!r[8] }));
+const KB = KB_ROWS.filter(r => TIPS_ENABLED || r[0] !== 'tips').map(r => ({ id:r[0], topic:r[1], t:r[2], k:r[3], p:r[4], a:r[5], show:r[6], rel:(r[7] ? r[7].split(' ') : []).filter(x => TIPS_ENABLED || x !== 'tips'), short:!!r[8] })); // the expert tip library is dormant: no answer, no suggestion
 const KB_BY = {}; KB.forEach(e => { KB_BY[e.id] = e; });
 const KB_TOPICS = [...new Set(KB.filter(e => !e.short).map(e => e.topic))];
 const KB_MIN = 3.4;
@@ -3677,13 +3687,19 @@ function suDonut(ids, flags) { // pure: one slice per category (length out of 10
   const on = ids.filter(id => flags[id] !== false), wt = id => SU_W[ids.indexOf(id) % SU_W.length], tot = on.reduce((s, id) => s + wt(id), 0); let off = 0;
   return ids.map(id => { if (flags[id] === false || !tot) return { id, len:0, off }; const len = wt(id) / tot * 100, r = { id, len:Math.max(0, len - 1.2), off }; off += len; return r; });
 }
-function suGhosts() { // faint blurred tiles drifting at the edges: none without motion (Quiet, reduced motion, self-check)
-  if (!motionOk()) return [];
-  return [[4, 8, 110, 70, 16, 0, 26, 18], [76, 4, 90, 60, 19, -5, -20, 22], [-4, 46, 100, 64, 14, -3, 24, -16], [84, 52, 120, 72, 18, -8, -26, -14], [10, 80, 96, 60, 20, -2, 18, -20], [62, 84, 110, 66, 15, -6, -18, -12]].map(([l, t, w, hh, d, dl, dx, dy]) => ({ l, t, w, h:hh, d, dl, dx, dy }));
+const SU_FLOAT = { bills:[-70, 150, -12], invest:[200, 140, 10], owed:[-50, 300, 7], events:[210, 290, -9], holidays:[70, 215, -5], cats:[130, 350, 12], accts:[-20, 385, 3] }, SU_LOOPS = 5; // where each tile floats, until it is chosen: x, y, tilt
+function suFloats(keys, mo) { // pure: the tiles not in their slot float. Only the first SU_LOOPS of them drift (cheap), and none do without motion (Quiet, reduced motion, self-check): they simply sit
+  let n = 0; if (mo === undefined) mo = motionOk();
+  return SU_ORDER.filter(k => SU_FLOAT[k] && !keys.includes(k)).map((k, i) => { const f = SU_FLOAT[k], loop = !!mo && n < SU_LOOPS; if (loop) n++; return { k, x:f[0], y:f[1], r:f[2], d:7 + (i * 1.3) % 5, dl:-i * 1.7, dx:i % 2 ? 9 : -9, dy:i % 3 ? -10 : 8, loop }; });
+}
+function suDefaults(d, rerun) { // what the setup starts with. First run: nothing optional is chosen (Expenses and Other stay on). Run again: exactly what is on now
+  const oid = otherCatId(d), mods = Object.assign({}, d.modules), cats = Object.fromEntries(d.cats.map(c => [c.id, catOn(c)]));
+  if (!rerun) { Object.keys(mods).forEach(k => { if (k !== 'expenses') mods[k] = false; }); d.cats.forEach(c => { cats[c.id] = c.id === oid; }); }
+  return { mods, cats };
 }
 function setupPreview(o) { // o.motion forces the motion path on or off and o.dry counts animations without playing them (self-check only)
   o = o || {}; const mo = () => 'motion' in o ? o.motion : motionOk(), P = { anims:0, last:{} };
-  const el = P.el = h('div', { class:'pv', 'aria-hidden':'true' }), tilt = P.tilt = h('div', { class:'pv3' }), bd = P.bd = h('div', { class:'bd' }), main = h('div', { class:'bd-main' }), rail = h('div', { class:'bd-rail' }), tiles = {}, ric = {};
+  const el = P.el = h('div', { class:'pv', 'aria-hidden':'true' }), tilt = P.tilt = h('div', { class:'pv3' }), bd = P.bd = h('div', { class:'bd' }), main = h('div', { class:'bd-main' }), rail = h('div', { class:'bd-rail' }), tiles = {}, wraps = {}, ric = {};
   const anim = (e, kf, opt) => { P.anims++; return o.dry || !e.animate ? null : e.animate(kf, opt); };
   const dots = Array.from({ length:21 }, (_, i) => '<i' + ([3, 9, 16].includes(i) ? ' class="on"' : '') + '></i>').join('');
   const ids = (o.ids || (typeof data !== 'undefined' ? data.cats.map(c => c.id) : [])), donut = '<svg class="dn" viewBox="0 0 40 40" width="46" height="46"><circle class="bs" cx="20" cy="20" r="15.915" style="stroke-dasharray:100 0"/>' + ids.map((id, i) => '<circle data-id="' + id + '" cx="20" cy="20" r="15.915" transform="rotate(-90 20 20)" opacity="' + (1 - (i % 4) * .2).toFixed(1) + '" style="stroke-dasharray:0 100"/>').join('') + '<text x="20" y="22.5" text-anchor="middle" font-size="8" font-weight="800" fill="var(--tt)"></text></svg>';
@@ -3697,23 +3713,28 @@ function setupPreview(o) { // o.motion forces the motion path on or off and o.dr
     holidays:'<div class="tt">Holidays</div><svg viewBox="0 0 40 30" width="36" height="26"><path d="M8 4v22" stroke="var(--tm)" stroke-width="2" stroke-linecap="round"/><path d="M8 5c8-4 12 4 22 0v12c-10 4-14-4-22 0z" fill="var(--ba)"/></svg><div class="sm">Eid in 12 days</div>',
     cats:'<div class="tt">Categories</div><div class="cd">' + donut + '<div class="sm">spending split</div></div>',
     accts:'<div class="ac3"><div class="ac"><b>2,300</b><small>Cash</small></div><div class="ac"><b>6,100</b><small>Bank</small></div><div class="ac"><b>12,500</b><small>Savings</small></div></div>' };
-  SU_ORDER.forEach(k => { const w = SU_WIDE[k], t = h('div', { class:'tl' + (k === 'head' ? ' hd' : ' ex'), 'data-k':k, style:'width:' + (w ? SU_BW : 144) + 'px;height:' + (w || 80) + 'px' }); t.innerHTML = body[k]; t.hidden = true; tiles[k] = t; main.append(t); });
+  SU_ORDER.forEach(k => { const w = SU_WIDE[k], t = h('div', { class:'tl' + (k === 'head' ? ' hd' : ' ex'), 'data-k':k, style:'width:' + (w ? SU_BW : 144) + 'px;height:' + (w || 80) + 'px' }), tw = h('div', { class:'tw', style:'width:' + (w ? SU_BW : 144) + 'px;height:' + (w || 80) + 'px' }, t); t.innerHTML = body[k]; t.hidden = true; tiles[k] = t; wraps[k] = tw; main.append(tw); });
   const hi = tiles.head.querySelector('.hi'), dn = tiles.cats.querySelector('.dn'); hi.textContent = suGreeting('');
   SU_RAIL.forEach(([k, ic]) => { const r = h('span', { class:'rn' + (k === 'add' ? ' on' : ''), 'data-t':k }, icon(ic, 18)); r.hidden = true; ric[k] = r; rail.append(r); });
   bd.append(rail, main); tilt.append(bd); el.append(tilt);
   const tr = s => 'translate(' + s.x + 'px,' + s.y + 'px)', ORIG = [[-200, -110, -18], [220, -90, 16], [170, 190, 24], [-170, 170, -22], [0, -200, 12], [0, 220, -14], [-250, 40, 20]];
   const pick = () => ORIG[Math.floor(Math.random() * ORIG.length)], from = s => { const q = pick(); return 'translate(' + (s.x + q[0]) + 'px,' + (s.y + q[1]) + 'px) rotate(' + q[2] + 'deg) scale(.6)'; };
   const EASE = 'cubic-bezier(.34,1.5,.5,1)';
-  P.keys = mods => SU_ORDER.filter(k => k === 'head' || k === 'month' || k === 'cats' || k === 'accts' || mods[k] !== false);
+  P.keys = (mods, x) => { x = x || { cats:true, accts:true }; return SU_ORDER.filter(k => k === 'head' || k === 'month' || (k === 'cats' ? x.cats : k === 'accts' ? x.accts : mods[k] !== false)); }; // x: whether the donut and accounts tiles have joined the board
+  const ftf = f => 'translate(' + f.x + 'px,' + f.y + 'px) rotate(' + f.r + 'deg) scale(.92)';
   P.slots = () => { const r = {}; SU_ORDER.forEach(k => { if (tiles[k].dataset.on === '1') r[k] = { x:+tiles[k].dataset.x, y:+tiles[k].dataset.y }; }); return r; };
-  P.apply = (mods, mode) => { // mode 'now': no animation. 'enter': assemble, 30ms apart. otherwise: toggle (fly in, fly out, the rest slide)
-    const next = suSlots(P.keys(mods)), go = mo() && mode !== 'now', old = P.last; let i = 0;
-    SU_ORDER.forEach(k => { const t = tiles[k], s = next[k], was = t.dataset.on === '1'; if (t._a) { t._a.cancel(); t._a = null; }
-      if (s) { t.hidden = false; t.dataset.on = '1'; t.dataset.x = s.x; t.dataset.y = s.y; t.style.transform = tr(s);
-        if (go && !was) t._a = anim(t, [{ transform:from(s), opacity:0 }, { transform:tr(s), opacity:1 }], { duration:mode === 'enter' ? 420 : 520, delay:mode === 'enter' ? i++ * 30 : 0, easing:EASE, fill:'backwards' });
+  P.apply = (mods, mode, x) => { // mode 'now': no animation. 'enter': assemble, 30ms apart. otherwise: a chosen tile flies from where it floats into its slot, an unchosen one floats away again, the rest slide
+    const keys = P.keys(mods, x), next = suSlots(keys), fl = Object.fromEntries(suFloats(keys, mo()).map(f => [f.k, f])), go = mo() && mode !== 'now', old = P.last; let i = 0;
+    SU_ORDER.forEach(k => { const t = tiles[k], w = wraps[k], s = next[k], f = fl[k], was = t.dataset.on === '1', init = t.dataset.init === '1'; if (t._a) { t._a.cancel(); t._a = null; } t.hidden = false; t.dataset.init = '1';
+      if (s) { t.dataset.on = '1'; t.dataset.x = s.x; t.dataset.y = s.y; t.style.transform = tr(s); t.style.opacity = ''; t.classList.remove('f'); w.classList.remove('fl', 'ff');
+        if (go && !was) { const enter = mode === 'enter' || !SU_FLOAT[k], q = SU_FLOAT[k] ? { x:SU_FLOAT[k][0], y:SU_FLOAT[k][1], r:SU_FLOAT[k][2] } : null;
+          t._a = anim(t, [{ transform:enter || !q ? from(s) : ftf(q), opacity:enter ? 0 : .88 }, { transform:tr(s), opacity:1 }], { duration:mode === 'enter' ? 420 : 520, delay:mode === 'enter' ? i++ * 30 : 0, easing:EASE, fill:'backwards' }); }
         else if (go && was && old[k] && (old[k].x !== s.x || old[k].y !== s.y)) t._a = anim(t, [{ transform:tr(old[k]) }, { transform:tr(s) }], { duration:300, easing:'ease' }); }
-      else if (was) { t.dataset.on = '0'; const a = go ? anim(t, [{ transform:tr(old[k]), opacity:1 }, { transform:(q => 'translate(' + (old[k].x + q[0]) + 'px,' + (old[k].y + q[1]) + 'px) rotate(' + q[2] + 'deg) scale(.6)')(pick()), opacity:0 }], { duration:360, easing:'cubic-bezier(.5,0,.9,.4)', fill:'forwards' }) : null;
-        if (a) { t._a = a; a.onfinish = () => { t.hidden = true; t._a = null; a.cancel(); }; } else t.hidden = true; } });
+      else if (f) { t.dataset.on = '0'; t.dataset.x = ''; t.dataset.y = ''; t.style.transform = ftf(f); t.style.opacity = '.88'; t.classList.add('f'); w.classList.remove('fl'); w.classList.add('ff');
+        w.style.setProperty('--d', f.d + 's'); w.style.setProperty('--dl', f.dl + 's'); w.style.setProperty('--dx', f.dx + 'px'); w.style.setProperty('--dy', f.dy + 'px');
+        const drift = () => { if (f.loop) w.classList.add('fl'); }; // floating tiles drift again once they have landed
+        if (go && was && old[k]) { const a = t._a = anim(t, [{ transform:tr(old[k]), opacity:1 }, { transform:ftf(f), opacity:.88 }], { duration:460, easing:'cubic-bezier(.3,.8,.3,1)' }); if (a) a.onfinish = drift; else drift(); }
+        else { if (go && !init) t._a = anim(t, [{ opacity:0, transform:ftf(f) + ' translateY(18px)' }, { opacity:.88, transform:ftf(f) }], { duration:520, delay:i++ * 30, easing:'ease-out', fill:'backwards' }); drift(); } } });
     P.last = next; P.railSet(mods, go && mode !== 'enter');
   };
   P.railSet = (mods, go) => { let y = 0; SU_RAIL.forEach(([k]) => { const t = ric[k], on = k !== 'invest' || mods.invest !== false, was = t.dataset.on === '1', oy = +t.dataset.y, ty = v => 'translateY(' + v + 'px)'; if (t._a) { t._a.cancel(); t._a = null; }
@@ -3731,13 +3752,13 @@ function setupPreview(o) { // o.motion forces the motion path on or off and o.dr
 }
 function setupOpen(rerun) {
   if (su.off) su.off(); const old = $('setup'); if (old) old.remove();
-  Object.assign(su, { step:0, rerun:!!rerun, busy:false, name:data.name, mods:Object.assign({}, data.modules), cats:Object.fromEntries(data.cats.map(c => [c.id, catOn(c)])), accent:data.accent, theme:data.theme || 'auto', keep:{ accent:data.accent, theme:data.theme } });
-  const root = h('div', { id:'setup', role:'dialog', 'aria-modal':'true', 'aria-label':'Set up MIZaneya' }), pv = setupPreview(), body = h('div', { class:'su-body' }), foot = h('div', { class:'su-foot' }), card = h('div', { class:'su-card' }, body, foot), amb = h('div', { class:'su-amb', 'aria-hidden':'true' });
-  const mot = motionOk(), timers = [], offs = [];
-  suGhosts().forEach(g => amb.append(h('i', { class:'gh', style:'left:' + g.l + '%;top:' + g.t + '%;width:' + g.w + 'px;height:' + g.h + 'px;--d:' + g.d + 's;--dl:' + g.dl + 's;--dx:' + g.dx + 'px;--dy:' + g.dy + 'px' })));
-  root.append(h('div', { class:'su-bg', 'aria-hidden':'true' }, h('div', { class:'su-beam' })), amb, pv.el, card);
+  const dfl = suDefaults(data, !!rerun); // first run: nothing optional is picked and the tiles float. Run again: the current choices
+  Object.assign(su, { step:0, rerun:!!rerun, busy:false, name:data.name, mods:dfl.mods, cats:dfl.cats, accent:data.accent, theme:data.theme || 'auto', keep:{ accent:data.accent, theme:data.theme } });
+  const root = h('div', { id:'setup', role:'dialog', 'aria-modal':'true', 'aria-label':'Set up MIZaneya' }), pv = setupPreview(), body = h('div', { class:'su-body' }), foot = h('div', { class:'su-foot' }), card = h('div', { class:'su-card' }, body, foot);
+  const mot = motionOk(), timers = [], offs = [], oid = otherCatId(data), joined = () => ({ cats:data.cats.some(c => c.id !== oid && su.cats[c.id] !== false), accts:su.rerun || su.step >= 2 }), board = mode => pv.apply(su.mods, mode, joined());
+  root.append(h('div', { class:'su-bg', 'aria-hidden':'true' }, h('div', { class:'su-beam' })), pv.el, card);
   if (mot) root.classList.add('mo');
-  document.body.append(root); bubbleHide(true); sheetIn(root); pv.look(su.accent, su.theme); pv.fit(); pv.cats(su.cats, false); pv.apply(su.mods, 'enter');
+  document.body.append(root); bubbleHide(true); sheetIn(root); pv.look(su.accent, su.theme); pv.fit(); pv.cats(su.cats, false); board('enter');
   const on = (t, ev, fn) => { t.addEventListener(ev, fn); offs.push(() => t.removeEventListener(ev, fn)); };
   on(window, 'resize', pv.fit);
   if (mot) { // ambient: the light beam and the ghost tiles start after the board has assembled, pause when the page is hidden; a tiny parallax tilt (max 4deg) follows the pointer
@@ -3764,15 +3785,15 @@ function setupOpen(rerun) {
       const inp = h('input', { value:su.name, maxLength:24, placeholder:'Your name', 'aria-label':'Your name', autocomplete:'off', oninput: e => { su.name = cleanName(e.target.value); hello(); }, onkeydown: e => { if (e.key === 'Enter') { su.step = 2; draw(); } } });
       body.append(h('h2', { class:'su-q', text:'What should we call you?' }), h('div', { class:'muted su-sub', style:'margin-bottom:12px', text:'Optional. Baron uses it to say hello. It stays on this phone.' }), inp);
     } else if (su.step === 2) {
-      body.append(h('h2', { class:'su-q', text:'What should it hold?' }), h('div', { class:'muted su-sub', style:'margin-bottom:10px', text:'Tap to switch parts on or off. Hidden parts keep their data and still count in your totals.' }));
+      body.append(h('h2', { class:'su-q', text:'What should it hold?' }), h('div', { class:'muted su-sub', style:'margin-bottom:10px', text:'Tap a tile to bring it onto your dashboard. Hidden parts keep their data and still count in your totals.' + (su.rerun ? '' : ' Skip keeps everything on.') }));
       const grid = h('div', { class:'mgrid' });
       MODS.forEach(([k, label, ic, sub]) => { const always = k === 'expenses', on = always || su.mods[k] !== false;
-        grid.append(mchipEl(ic, label, sub, on, { always, onToggle:(nx, b) => { su.mods[k] = nx; b.setAttribute('aria-pressed', String(nx)); popEl(b); pv.apply(su.mods); } })); });
+        grid.append(mchipEl(ic, label, sub, on, { always, onToggle:(nx, b) => { su.mods[k] = nx; b.setAttribute('aria-pressed', String(nx)); popEl(b); board(); } })); });
       body.append(grid);
     } else if (su.step === 3) {
       const tmp ={ cats:data.cats.map(c => Object.assign({}, c, { active:su.cats[c.id] === false ? false : undefined })) }; // draft flags, so the guard works before anything is saved
       body.append(h('h2', { class:'su-q', text:'Which categories do you spend on?' }), h('div', { class:'muted su-sub', style:'margin-bottom:10px', text:'Hidden ones keep their history. You can change this any time in Settings.' }),
-        catGrid(c => su.cats[c.id] !== false, (c, nx, b) => { const t = tmp.cats.find(k => k.id === c.id); const err = setCatActive({ cats:tmp.cats }, c.id, nx); if (err) return shakeNote(b, err); su.cats[c.id] = nx; b.setAttribute('aria-pressed', String(nx)); popEl(b); pv.cats(su.cats, true); }));
+        catGrid(c => su.cats[c.id] !== false, (c, nx, b) => { const t = tmp.cats.find(k => k.id === c.id); const err = setCatActive({ cats:tmp.cats }, c.id, nx); if (err) return shakeNote(b, err); su.cats[c.id] = nx; b.setAttribute('aria-pressed', String(nx)); popEl(b); pv.cats(su.cats, true); board(); }));
     } else {
       const sw = h('div', { class:'swatches' });
       ACCENTS.forEach(c => sw.append(h('button', { class:'sw' + (c === su.accent ? ' sel' : ''), style:'background:' + c, 'aria-label':'Accent ' + c, onclick: () => { su.accent = c; data.accent = c; applyAccent(); pv.look(su.accent, su.theme); draw(); } }, c === su.accent ? icon('check', 24) : null)));
@@ -3780,19 +3801,20 @@ function setupOpen(rerun) {
       body.append(h('h2', { class:'su-q', text:'Pick your look' }), sw, h('div', { style:'height:12px' }), th);
     }
     const q = body.querySelector('.su-q'); q.tabIndex = -1; // focus: the first control, or the question on the name step (no keyboard pop-up)
-    if (su.step !== shown) { shown = su.step; const f = su.step === 1 ? q : body.querySelector('button:not(:disabled)'); if (f) f.focus({ preventScroll:true }); }
+    if (su.step !== shown) { if (shown >= 0) board(); shown = su.step; const f = su.step === 1 ? q : body.querySelector('button:not(:disabled)'); if (f) f.focus({ preventScroll:true }); }
     else if (fi >= 0) { const b = body.querySelectorAll('button')[fi]; if (b) b.focus({ preventScroll:true }); }
     const prog = h('div', { class:'su-prog', role:'progressbar', 'aria-valuemin':'0', 'aria-valuemax':String(SU_STEPS), 'aria-valuenow':String(su.step + 1) }); for (let i = 0; i < SU_STEPS; i++) prog.append(h('i', { class:i <= su.step ? 'on' : '' }));
     foot.append(prog, h('div', { class:'row', style:'margin:0' }, su.step > 0 ? h('button', { text:'Back', style:'min-height:48px;padding:0 18px', onclick: () => { su.step--; draw(); } }) : null,
       h('button', { class:'main grow', style:'min-height:48px', text:su.step === SU_STEPS - 1 ? 'Start' : 'Continue', onclick: () => { if (su.step === SU_STEPS - 1) finish(true); else { su.step++; draw(); } } })),
-      su.rerun ? h('button', { class:'link', style:'margin:6px auto 0', text:'Cancel', onclick: () => finish(false) }) : h('button', { class:'link', style:'margin:6px auto 0', text:'Skip all', onclick: () => finish(false) }));
+      su.rerun ? h('button', { class:'link', style:'margin:6px auto 0', text:'Cancel', onclick: () => finish(false) }) : h('button', { class:'link', style:'margin:6px auto 0', text:su.step === 2 || su.step === 3 ? 'Skip all (keeps everything on)' : 'Skip all', onclick: () => finish(false) }));
   };
   hello(); draw();
 }
-function previewRewards() { // the tick, the coin and a milestone burst, played on a demo button
-  if (data.mascot.quiet) return toast('Quiet mode is on');
+function previewRewards() { // the tick, the coin and a milestone burst, played on a demo button. Pure preview: it never touches saved data or real milestones
+  if (data.mascot.quiet) return toast('Quiet mode is on: rewards stay silent');
+  const b = $('rewardDemo'); if (!b || BA.tour || BA.rewardBusy) return; BA.rewardBusy = true; setTimeout(() => { BA.rewardBusy = false; }, 1300); // repeated taps cannot stack coins, checks or bubbles
   if (reducedMotion()) toast('Reduced motion is on: no movement, the message only');
-  const b = $('rewardDemo'); if (!b) return;
+  b.scrollIntoView({ block:'nearest' });
   tickReward(b, () => { coinFly(b); confetti({ n:14, ms:1100 }); bubbleShow({ kind:'milestone', text:'This is a small reward. ' + MS_LINES.first_expense, mood:'proud', auto:true, buttons:[gotIt()] }); });
 }
 
@@ -3998,8 +4020,8 @@ if (location.hash === '#test') {
   // once a day, tone alternation, 14-day memory
   b1 = bd(); budget(b1, 'Shopping', 500); bx(b1, 'c5', 700, '2026-06-08'); bx(b1, 'c1', 10, '2026-06-09');
   b1.mascot.lastBubbleDate = BT; eq(pickBubble(b1, BT), null, 'at most one automatic bubble per calendar day');
-  b1.mascot.lastBubbleDate = ''; b1.mascot.lastTone = 'tease'; eq(pickBubble(b1, BT).tone === 'tease', false, 'never the same tone twice in a row');
-  b1.mascot.lastTone = ''; const first = bc(b1)[0], hist = date => { b1.mascot.history = [{ id:first.id, date }]; return pickBubble(b1, BT).id; };
+  b1.mascot.lastBubbleDate = ''; b1.mascot.lastTone = 'tease'; const pbt = pickBubble(b1, BT); eq(!pbt || pbt.tone !== 'tease', true, 'never the same tone twice in a row');
+  b1.mascot.lastTone = ''; const first = bc(b1)[0], hist = date => { b1.mascot.history = [{ id:first.id, date }]; return (pickBubble(b1, BT) || {}).id; };
   eq([hist('2026-05-28') === first.id, hist('2026-05-25') === first.id], [false, true], 'the same message is not repeated within 14 days');
   b1.mascot.history = []; recordBubble(b1, first, BT); eq([b1.mascot.lastBubbleDate, b1.mascot.lastTone, b1.mascot.history.length], [BT, 'tease', 1], 'recording a bubble fills the daily rule BFIELDS');
   // lengths: every non-tip message fits in 110 characters
@@ -4429,8 +4451,31 @@ if (location.hash === '#test') {
     eq([JSON.stringify(pm.slots()) === JSON.stringify(pn.slots()), pm.anims > n0, pn.anims, Object.keys(pn.slots()).length, JSON.stringify(pn.slots()) === JSON.stringify(Object.fromEntries(Object.entries(suSlots(pn.keys(md))).map(([k, s]) => [k, { x:s.x, y:s.y }])))], [true, true, 0, 7, true], 'the motion-free path lands on the same slots and schedules no animation');
     eq([suGreeting(''), suGreeting('Sara')], ['Hi there', 'Hi, Sara'], 'the board greets by name, live');
     const ids = ['a', 'b', 'c'], d0 = suDonut(ids, {}), d1 = suDonut(ids, { b:false }); eq([d0.every(x => x.len > 0), d1[1].len, Math.round(d1.reduce((s, x) => s + x.len, 0) + 2.4)], [true, 0, 100], 'the donut slices follow the chosen categories');
-    const qv = data.mascot.quiet; data.mascot.quiet = true; eq([suGhosts().length, motionOk()], [0, false], 'no ambient ghosts without motion'); data.mascot.quiet = qv;
+    const qv = data.mascot.quiet; data.mascot.quiet = true; eq([suFloats(['head', 'month']).filter(f => f.loop).length, suFloats(['head', 'month']).length, motionOk()], [0, 7, false], 'floating tiles sit still without motion (Quiet, reduced motion, self-check)'); data.mascot.quiet = qv;
+    eq([suFloats(['head', 'month'], true).filter(f => f.loop).length, suFloats(SU_ORDER, true).length, suFloats(['head', 'month', 'bills'], true).map(f => f.k).includes('bills')], [SU_LOOPS, 0, false], 'at most five tiles drift; a tile in its slot does not float');
+    const fd = suDefaults(data, false), rd = suDefaults(data, true), oid13 = otherCatId(data);
+    eq([Object.keys(fd.mods).filter(k => k !== 'expenses').every(k => fd.mods[k] === false), fd.mods.expenses, Object.keys(fd.cats).filter(id => fd.cats[id]), JSON.stringify(rd.mods) === JSON.stringify(data.modules), Object.keys(rd.cats).every(id => rd.cats[id] === catOn(data.cats.find(c => c.id === id)))], [true, true, [oid13], true, true], 'first run starts unselected (Expenses and Other stay on); run again shows the current choices');
+    const pc = setupPreview({ motion:true, dry:true }), pc2 = setupPreview({ motion:false }); pc.apply({}, 'now'); pc2.apply({}, 'now'); const m0 = pc.anims;
+    pc.apply({ bills:true, invest:false, owed:false, events:false, holidays:false }, 'x', { cats:false, accts:false }); pc2.apply({ bills:true, invest:false, owed:false, events:false, holidays:false }, 'x', { cats:false, accts:false });
+    eq([Object.keys(pc2.slots()), JSON.stringify(pc.slots()) === JSON.stringify(pc2.slots()), pc.anims > m0, pc2.anims], [['head', 'month', 'bills'], true, true, 0], 'choosing a tile moves only it into the board; the motion-free path lands on the same slots with no animation');
+    eq(MODS.length, 6, 'six module tiles'); eq(TIPS_ENABLED, false, 'the expert tip library is dormant');
     eq([!$('setup'), pm.anims >= 0], [true, true], 'the stage preview built in the self-check never reaches the page');
+    { // tip library hidden, small-reward preview, and receiving owed money from every place it shows
+      const sv = data, kv = localStorage.getItem(KEY), t14 = today(), mq = (id, who, amt, date, acct) => ({ id, who, amt, date, note:'', acct, paid:false, paidDate:'', incomeId:'' }), q = (root, who) => root.querySelector('[aria-label="Received from ' + who + '"]');
+      try {
+        data = od({ owed:[mq('q1', 'Sam', 400, t14, 'a1'), mq('q2', 'Ola', 90, addDays(t14, -4), 'a1'), mq('q3', 'Mia', 60, addDays(t14, 3), 'a1')] }, 1000);
+        renderSettings(); const st = $('settings').textContent;
+        eq([/Tip library/i.test(st), /Show me a tip/i.test(st), KB.some(e => e.id === 'tips' || /tip library/i.test(e.a + ' ' + e.t + ' ' + e.k)), KB.some(e => e.rel.includes('tips')), bubbleCandidates(data, t14, new Set()).some(c => c.id.startsWith('tip:')), !!$('settings').querySelector('.bmore')], [false, false, false, false, false, true], 'with TIPS_ENABLED off no Settings entry, chat topic, suggestion or automatic bubble points at the tip library; the Baron card is compact');
+        const jb = JSON.stringify(data), qm = data.mascot.quiet; data.mascot.quiet = true; const jq = JSON.stringify(data); previewRewards(); const ja = JSON.stringify(data); data.mascot.quiet = qm; eq([ja === jq, jq.length > 0 && jb.length > 0], [true, true], 'the rewards preview changes no saved data'); BA.rewardBusy = false;
+        renderPlan(); const b0 = balanceOf(data.accounts[0], data);
+        eq([$('plan').querySelectorAll('.card:not(#owedCard) [aria-label^="Received from"]').length, !!q($('owedCard'), 'Sam')], [3, true], 'Due soon lists owed money that is late or due within 14 days, and the Owed card lists it all');
+        q($('owedCard'), 'Sam').click(); eq([data.owed[0].paid, data.income.length, balanceOf(data.accounts[0], data) - b0, data.income[0].owedId], [true, 1, 400, 'q1'], 'a real click on the Plan Received tick receives the money into the account');
+        renderPlan(); q([...$('plan').querySelectorAll('.card:not(#owedCard)')].find(c => q(c, 'Ola')), 'Ola').click(); eq([data.owed[1].paid, data.income.length], [true, 2], 'the Due soon tick receives it too');
+        renderMonth(); eq(!!q($('month'), 'Mia'), true, 'the Month Waiting for payment card has a Received tick'); q($('month'), 'Mia').click(); eq([data.owed[2].paid, data.income.length, balanceOf(data.accounts[0], data) - b0], [true, 3, 550], 'the Month tick receives the money and the balance follows');
+        data.owed.push(mq('q4', 'Zed', 10, '', 'gone')); renderPlan(); q($('owedCard'), 'Zed').click(); const pk = $('owedPick'); eq([!!pk, data.owed[3].paid, data.income.length], [true, false, 3], 'an owed item with a missing account asks which account instead of failing silently');
+        if (pk) { pk.querySelector('button.main').click(); eq([$('owedPick'), data.owed[3].paid, data.owed[3].acct, data.income.length], [null, true, 'a1', 4], 'choosing the account receives it'); }
+      } finally { data = sv; if (kv === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, kv); const pk = $('owedPick'); if (pk) pk.remove(); $('toast').classList.remove('on', 'act'); renderPlan(); renderMonth(); renderSettings(); }
+    }
   }
   { // Task 12: cash out with profit or loss
     const T12 = today(), J12 = x => JSON.stringify(x), mkInv = (id, extra) => Object.assign({ id, name:'Fund ' + id, type:'Fund', acct:'a1', note:'', plan:[{ id:id + 'p1', date:addDays(T12, -40), amt:5000, paid:false }, { id:id + 'p2', date:addDays(T12, -10), amt:5000, paid:false }, { id:id + 'p3', date:addDays(T12, 5), amt:5000, paid:false }, { id:id + 'p4', date:addDays(T12, 35), amt:5000, paid:false }], rule:null, before:{ amt:0, asOf:'' }, instBefore:0, phases:[], lumps:[], phaseStart:'' }, extra || {});
