@@ -160,6 +160,7 @@ input[type=checkbox] { width:24px; min-height:24px; padding:0; accent-color:var(
 input[type=radio] { width:22px; min-height:22px; padding:0; accent-color:var(--accent); flex:none; }
 .accts { display:flex; gap:8px; overflow-x:auto; margin:0 -16px 12px; padding:4px 16px 8px; scrollbar-width:none; }
 .accts::-webkit-scrollbar, .strip::-webkit-scrollbar { display:none; }
+#tfbox { display:flex; align-items:center; gap:6px 12px; flex-wrap:wrap; } #tfbox .muted { font-size:14px; } #tfbox .achip[aria-pressed=true] { background:var(--accent-soft); box-shadow:0 0 0 2px var(--accent); font-weight:700; }
 #feebox { display:flex; align-items:center; gap:6px 12px; flex-wrap:wrap; margin:0 0 12px; } #feebox[hidden] { display:none; }
 #feebox .achip { gap:6px; } #feebox .achip[aria-pressed=true] { background:var(--accent-soft); box-shadow:0 0 0 2px var(--accent); font-weight:700; } #feebox .muted { font-size:14px; }
 .achip { flex:none; display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:8px 16px; border-radius:99px; background:var(--surface); box-shadow:var(--shadow); font-size:14px; }
@@ -359,6 +360,9 @@ function migrate(d) {
   d.owed = d.owed.filter(o => o && typeof o === 'object' && +o.amt > 0); const isD = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
   d.owed.forEach(o => { o.id = o.id || uid(); o.who = String(o.who || 'Someone').trim() || 'Someone'; o.amt = +o.amt; o.date = isD(o.date) ? o.date : ''; o.note = o.note || ''; o.paid = !!o.paid; o.paidDate = o.paid && isD(o.paidDate) ? o.paidDate : ''; o.incomeId = o.paid && typeof o.incomeId === 'string' ? o.incomeId : ''; });
   const hl = d.holidays && typeof d.holidays === 'object' ? d.holidays : {}; d.holidays = { on:hl.on !== false, islamicShift:[-1, 0, 1].includes(+hl.islamicShift) ? +hl.islamicShift : 0, seasonal:!!hl.seasonal };
+  d.transfers = d.transfers.filter(x => x && typeof x === 'object'); d.transfers.forEach(x => { if (+x.fee > 0) x.fee = r2(+x.fee); else delete x.fee; });
+  d.expenses.forEach(x => { x.auto = x.auto === true; if (!x.auto) delete x.auto; }); // auto = made by a transfer fee, linked by transferId; an orphan is dropped
+  d.expenses = d.expenses.filter(x => !x.auto || (x.transferId && d.transfers.some(t => t.id === x.transferId && +t.fee > 0)));
   d.fee = feeRuleOf(d.fee); d.expenses.forEach(x => { if (+x.fee > 0 && +x.fee < +x.amt) x.fee = r2(+x.fee); else delete x.fee; }); // fee is only the part of amt that was a fee
   d.buffer = +d.buffer > 0 ? +d.buffer : 0; d.streams.forEach(s => { s.payDay = s.payDay >= 1 && s.payDay <= 28 ? Math.round(s.payDay) : null;
     s.raises = (Array.isArray(s.raises) ? s.raises : []).filter(r => r && isD(r.from) && +r.val > 0 && (r.mode === 'pct' || r.mode === 'amt')).map(r => ({ id:r.id || uid(), from:r.from, mode:r.mode, val:+r.val, yearly:r.mode === 'pct' && !!r.yearly, until:isD(r.until) ? r.until : '', agreed:!!r.agreed, note:r.note || '', celebrated:!!r.celebrated, celebratedYear:+r.celebratedYear > 0 ? Math.floor(+r.celebratedYear) : null }));
@@ -1016,7 +1020,7 @@ function renderAdd() {
   $('dateLabel').textContent = chosenDate && chosenDate !== today() ? dayName(chosenDate) : 'Today';
   $('inboxcard').replaceChildren(...inboxCard());
   const r = $('recent'); r.replaceChildren();
-  const last = data.expenses.slice().sort((a, b) => b.date.localeCompare(a.date) || (b.ts || 0) - (a.ts || 0)).slice(0, 5);
+  const last = data.expenses.filter(x => !x.auto).sort((a, b) => b.date.localeCompare(a.date) || (b.ts || 0) - (a.ts || 0)).slice(0, 5);
   if (!last.length) r.append(h('div', { class:'empty-mini', text:'Nothing logged yet. Your last 5 expenses will show here.' }));
   last.forEach(x => { const c = catOf(x.cat); r.append(h('div', { class:'rrow' }, tile(c, true),
     h('div', { class:'mid' }, h('div', { style:'font-weight:600', text:c.name }), h('div', { class:'muted', style:'white-space:normal', text:(x.note ? x.note + ' · ' : '') + dayName(x.date) + (data.accounts.length > 1 ? ' · ' + acctOf(x.acct).name : '') + (x.fee > 0 ? ' · incl. ' + moneyX(x.fee) + ' fee' : '') })),
@@ -1188,21 +1192,33 @@ function cashflowMini(s) { // one sentence on the Month tab; the full chart live
     secTitle('Committed ahead', 'trend'), h('div', { text:ins.text }),
     ins.level ? h('span', { class:'pill ' + ins.level, style:'display:inline-block;margin-top:8px', text:ins.level === 'bad' ? 'Over expected income' : 'Above 70% of income' }) : null));
 }
+// A transfer with an InstaPay fee keeps t.fee for display and ONE linked automatic expense (the fee, from the paying account, category Other). Balances,
+// month totals, budgets and forecasts then work unchanged. The expense is never shown as something the user logged. Deleting the transfer removes both.
+function makeTransfer(d, o) {
+  const fee = o.withFee && d.fee.on ? feeFor(o.amt, d.fee) : 0, t = { id:uid(), from:o.from, to:o.to, amt:o.amt, date:o.date, ts:Date.now() };
+  if (fee > 0) { t.fee = fee; d.expenses.push({ id:uid(), amt:fee, cat:otherCatId(d), acct:o.from, date:o.date, note:'InstaPay fee', transferId:t.id, auto:true, ts:Date.now() }); }
+  d.transfers.push(t); return t;
+}
+const removeTransfer = (d, id) => { d.transfers = d.transfers.filter(x => x.id !== id); d.expenses = d.expenses.filter(x => x.transferId !== id); };
 function transferForm() {
-  const from = acctSelect(ui.acct || data.defaultAcct, () => {}), err = h('div', { class:'neg', style:'font-weight:600;margin-bottom:8px' });
+  let withFee = false; const line = () => { const l = $('tfline'); if (!l) return; const a = parseFloat(amt.value.replace(',', '.'));
+    if (!withFee) l.textContent = 'Adds ' + feeTxtRule(); else if (!(a > 0)) l.textContent = 'Type an amount to see the fee'; else { const f = feeFor(a, data.fee);
+      l.textContent = moneyX(a) + ' + ' + moneyX(f) + ' fee: ' + moneyX(r2(a + f)) + ' leaves ' + acctOf(from.value).name + ', ' + moneyX(a) + ' arrives in ' + acctOf(to.value).name; } };
+  const from = acctSelect(ui.acct || data.defaultAcct, () => line()), err = h('div', { class:'neg', style:'font-weight:600;margin-bottom:8px' });
   const others = data.accounts.find(a => a.id !== from.value);
-  const to = acctSelect(others ? others.id : from.value, () => hint()), amt = h('input', { inputMode:'decimal', placeholder:'Amount', 'aria-label':'Amount' });
+  const to = acctSelect(others ? others.id : from.value, () => { hint(); line(); }), amt = h('input', { inputMode:'decimal', placeholder:'Amount', 'aria-label':'Amount', oninput:() => line() });
+  const feeRow = data.fee.on ? h('div', { id:'tfbox', style:'margin:10px 0 0' }, h('button', { class:'achip', 'aria-pressed':'false', onclick: e => { withFee = !withFee; e.currentTarget.setAttribute('aria-pressed', String(withFee)); line(); } }, 'InstaPay fee'), h('span', { id:'tfline', class:'muted', text:'Adds ' + feeTxtRule() })) : null;
   const date = h('input', { type:'date', value:today(), 'aria-label':'Date' }), hintBox = h('div', { class:'hint', hidden:true, text:'Paying a credit card: this lowers what you owe on it.' });
   const hint = () => { hintBox.hidden = acctOf(to.value).type !== 'credit'; };
   hint();
   return h('div', { class:'card tint' }, secTitle('Transfer', 'swap'),
     h('div', { class:'field-l', text:'From' }), from, h('div', { style:'height:8px' }), h('div', { class:'field-l', text:'To' }), to, h('div', { style:'height:8px' }),
-    hintBox, amt, h('div', { style:'height:8px' }), date, h('div', { style:'height:12px' }), err,
+    hintBox, amt, feeRow, h('div', { style:'height:8px' }), date, h('div', { style:'height:12px' }), err,
     h('div', { class:'row' }, h('button', { class:'main', style:'flex:1;min-height:48px;font-size:16px', text:'Move money', onclick: () => {
       const a = parseFloat(amt.value.replace(',', '.'));
       if (from.value === to.value) return err.textContent = 'Pick two different accounts.';
       if (!(a > 0)) return err.textContent = 'Enter an amount above 0.';
-      data.transfers.push({ id:uid(), from:from.value, to:to.value, amt:a, date:date.value || today(), ts:Date.now() });
+      makeTransfer(data, { from:from.value, to:to.value, amt:a, date:date.value || today(), withFee });
       save(); ui.mode = null; toast('Saved', true); renderMonth(); } }),
       h('button', { text:'Cancel', onclick: () => { ui.mode = null; renderMonth(); } })));
 }
@@ -1214,16 +1230,16 @@ function accountPanel(a, p) {
     h('div', { class:'muted', text:'Spent on this account this period' }), h('div', { class:'big-n', style:'font-size:26px;font-weight:800;margin-bottom:10px', text:fmt(sum(per)) }));
   data.cats.map(c => ({ c, v:sum(per.filter(x => x.cat === c.id)) })).filter(x => x.v > 0).sort((a, b) => b.v - a.v)
     .forEach(x => card.append(h('div', { class:'act' }, tile(x.c, true), h('span', { style:'flex:1', text:x.c.name }), h('b', { text:fmt(x.v) }))));
-  const items = mine.map(x => ({ d:x.date, t:x.ts || 0, label:catOf(x.cat).name + (x.note ? ' · ' + x.note : ''), v:-x.amt }))
+  const items = mine.filter(x => !x.auto).map(x => ({ d:x.date, t:x.ts || 0, label:catOf(x.cat).name + (x.note ? ' · ' + x.note : ''), v:-x.amt })) // an automatic fee shows on its transfer row instead
     .concat(data.income.filter(x => x.acct === a.id).map(x => ({ d:x.date, t:x.ts || 0, label:'Income', v:x.amt })))
     .concat(data.transfers.filter(x => x.to === a.id).map(x => ({ d:x.date, t:x.ts || 0, label:'Transfer from ' + acctOf(x.from).name, v:x.amt })))
-    .concat(data.transfers.filter(x => x.from === a.id).map(x => ({ d:x.date, t:x.ts || 0, label:'Transfer to ' + acctOf(x.to).name, v:-x.amt })))
+    .concat(data.transfers.filter(x => x.from === a.id).map(x => ({ d:x.date, t:x.ts || 0, label:'Transfer to ' + acctOf(x.to).name, v:-(x.amt + (x.fee || 0)), fee:x.fee })))
     .concat(data.adjustments.filter(x => x.acct === a.id).map(x => ({ d:x.date, t:x.ts || 0, label:'Balance adjustment', v:cr ? -x.delta : x.delta })))
     .concat(data.contribs.filter(x => x.acct === a.id).map(x => { const v = data.investments.find(i => i.id === x.inv); return { d:x.date, t:x.ts || 0, label:(x.kind === 'out' ? 'Withdrawn from ' : 'Invested in ') + (v ? v.name : 'a deleted investment'), v:x.kind === 'out' ? x.amt : -x.amt }; }))
     .sort((x, y) => y.d.localeCompare(x.d) || y.t - x.t).slice(0, 8);
   card.append(h('div', { class:'sep' }), h('div', { class:'field-l', text:'Recent activity' }));
   if (!items.length) card.append(h('div', { class:'muted', text:'Nothing yet on this account.' }));
-  items.forEach(x => card.append(h('div', { class:'act' }, h('div', { style:'flex:1;min-width:0' }, h('div', { style:'overflow:hidden;text-overflow:ellipsis;white-space:nowrap', text:x.label }), h('div', { class:'muted', text:dayName(x.d) })),
+  items.forEach(x => card.append(h('div', { class:'act' }, h('div', { style:'flex:1;min-width:0' }, h('div', { style:'overflow:hidden;text-overflow:ellipsis;white-space:nowrap', text:x.label }), h('div', { class:'muted', text:dayName(x.d) + (x.fee > 0 ? ' · incl. ' + moneyX(x.fee) + ' fee' : '') })),
     h('b', { style:'color:' + (x.v < 0 ? 'inherit' : 'var(--good)'), text:(x.v < 0 ? '-' : '+') + fmt(Math.abs(x.v)) }))));
   if (ui.mode === 'adjust') {
     const inp = h('input', { inputMode:'decimal', placeholder:cr ? 'Amount you owe right now' : 'Real balance right now', 'aria-label':'Real value' });
@@ -2326,10 +2342,11 @@ function mascotFacts(d, t) {
   const p = periodFor(t, d.startDay), exp = inPeriod(d.expenses, p), by = id => sum(exp.filter(x => x.cat === id));
   const rows = d.cats.filter(c => c.budget > 0 && c.name !== BILLS_CAT).map(c => ({ c, v:by(c.id), r:by(c.id) / c.budget }));
   const over = rows.filter(x => x.r > 1).sort((a, b) => b.r - a.r), near = rows.filter(x => x.r >= .8 && x.r <= 1).sort((a, b) => b.r - a.r);
-  const last = d.expenses.reduce((m, x) => x.date > m ? x.date : m, ''), first = d.expenses.reduce((m, x) => !m || x.date < m ? x.date : m, '');
+  const mine = d.expenses.filter(x => !x.auto); // an automatic transfer-fee expense is money, but never something the user logged
+  const last = mine.reduce((m, x) => x.date > m ? x.date : m, ''), first = mine.reduce((m, x) => !m || x.date < m ? x.date : m, '');
   const billsCat = d.cats.find(c => c.name === BILLS_CAT), disc = x => !(billsCat && x.cat === billsCat.id);
   let streak = 0;
-  if (first && !d.expenses.some(x => x.date === t && disc(x))) for (let i = 1; i <= 30; i++) { const day = addDays(t, -i); if (day < first || d.expenses.some(x => x.date === day && disc(x))) break; streak++; }
+  if (first && !mine.some(x => x.date === t && disc(x))) for (let i = 1; i <= 30; i++) { const day = addDays(t, -i); if (day < first || mine.some(x => x.date === day && disc(x))) break; streak++; }
   const eat = d.cats.find(c => c.name === 'Eating Out'), eatN = eat ? d.expenses.filter(x => x.cat === eat.id && x.date >= addDays(t, -6) && x.date <= t).length : 0;
   const soonCost = sum(evOccIn(d, t, addDays(t, 3), e => e.kind === 'cost').filter(x => x.date >= p.start && x.date <= p.end).map(x => ({ amt:x.e.amt }))); // so an event is not compared with a "safe" amount it already shrank
   const inc = incomeOf(d, t), safe = inc > 0 ? safeToSpend(inc, sum(exp), daysLeft(p, t), pendingObligations(d, t, p.end, p.start) - soonCost) : 0;
@@ -2340,7 +2357,7 @@ function situationCodes(d, t, f) { // which situations apply today, most specifi
   if (d.income.some(x => x.date === t)) c.push('payday');
   if (daysBetween(f.p.start, t) <= 2) c.push('new_period');
   if (f.over.length) c.push('overspend'); if (f.near.length) c.push('near_budget');
-  if (f.streak >= 3) c.push('no_spend'); if (d.expenses.length && f.gap >= 3) c.push('no_log');
+  if (f.streak >= 3) c.push('no_spend'); if (d.expenses.some(x => !x.auto) && f.gap >= 3) c.push('no_log');
   if (d.contribs.some(x => x.kind === 'in' && x.date >= f.y && x.date <= t)) c.push('installment_paid');
   if (d.bills.some(b => b.due <= addDays(t, 14) && (b.amt >= 2000 || (f.inc > 0 && b.amt >= f.inc * .25)))) c.push('big_bill');
   if (evOccIn(d, t, addDays(t, 7)).length) c.push('upcoming_event');
@@ -2378,7 +2395,7 @@ function occasionBubbles(d, t, f, add) {
   });
 }
 function bubbleCandidates(d, t, skipTips) { // every message that could be said today, best first
-  const f = mascotFacts(d, t), out = [], hasData = d.expenses.length > 0;
+  const f = mascotFacts(d, t), out = [], hasData = d.expenses.some(x => !x.auto);
   const add = (id, tone, text, extra) => out.push(Object.assign({ id, tone, mood:TONE_MOOD[tone], text, attribution:'' }, extra || {}));
   const vary = (key, n) => seedOf(t + key) % n;
   const items = dueItems(d), tom = addDays(t, 1);
@@ -2499,9 +2516,9 @@ function recordWarning(d, w, t) { d.mascot.warnHistory.push({ id:w.id, date:t })
 // ---------- weekly insight reading: pure, deterministic ----------
 const weekOf = t => Math.floor(daysBetween('1970-01-05', t) / 7);
 function longestNoSpend(d, t) {
-  const first = d.expenses.reduce((m, x) => !m || x.date < m ? x.date : m, ''); if (!first) return 0;
+  const mine = d.expenses.filter(x => !x.auto), first = mine.reduce((m, x) => !m || x.date < m ? x.date : m, ''); if (!first) return 0;
   const bc = d.cats.find(c => c.name === BILLS_CAT); let best = 0, cur = 0;
-  for (let day = first > addDays(t, -60) ? first : addDays(t, -60); day < t; day = addDays(day, 1)) { if (d.expenses.some(x => x.date === day && !(bc && x.cat === bc.id))) cur = 0; else best = Math.max(best, ++cur); }
+  for (let day = first > addDays(t, -60) ? first : addDays(t, -60); day < t; day = addDays(day, 1)) { if (mine.some(x => x.date === day && !(bc && x.cat === bc.id))) cur = 0; else best = Math.max(best, ++cur); }
   return best;
 }
 function insightCandidates(d, t) { // everything Baron could say about the real data right now
@@ -3321,6 +3338,26 @@ if (location.hash === '#test') {
   const u = applyInbox(F1, [IL(F1, FL + 'I')], 'imp1', BT), fbi = fb(); eq([F1.expenses[0].amt, F1.expenses[0].fee, fb0 - fbi], [5005, 5, 5005], 'importing a fee line saves total and fee'); // the duplicate check below compares totals on both sides
   eq(parseInbox('E|i2|2026-06-10|5000|Food & Groceries||lunch|I', F1, BT).items[0].flags.includes(FLAG_DUP), true, 'the duplicate check compares totals');
   undoInbox(F1, u); eq(fb(), fb0, 'undoing the import restores the balance exactly');
+  }
+  { // ---- InstaPay fee on transfers between own accounts ----
+  const TA = [{ id:'a1', name:'Bank', type:'debit', start:20000, limit:0 }, { id:'a2', name:'Savings', type:'debit', start:1000, limit:0 }, { id:'a3', name:'Visa', type:'credit', start:0, limit:50000 }];
+  const mkT = on => bd({ accounts:JSON.parse(JSON.stringify(TA)), fee:{ on, pct:0.1, min:0.5, max:20 } }), B = (d, id) => balanceOf(d.accounts.find(a => a.id === id), d);
+  [['a1', 'a2', -8008, 8000], ['a1', 'a3', -8008, -8000], ['a3', 'a1', 8008, 8000]].forEach(([f, t, df, dt]) => {
+    const d = mkT(true), j0 = JSON.stringify(d), bf = B(d, f), bt = B(d, t), tr = makeTransfer(d, { from:f, to:t, amt:8000, date:'2026-06-05', withFee:true });
+    eq([tr.fee, d.expenses.length, d.expenses[0].amt, d.expenses[0].acct, d.expenses[0].auto, d.expenses[0].transferId === tr.id, d.expenses[0].cat === otherCatId(d), B(d, f) - bf, B(d, t) - bt], [8, 1, 8, f, true, true, true, df, dt], 'transfer ' + f + ' to ' + t + ' with a fee: from changes by 8,008 and to by 8,000 (the app\'s own balanceOf, credit cards included)');
+    removeTransfer(d, tr.id); eq([JSON.stringify(d) === j0, B(d, f), B(d, t)], [true, bf, bt], 'deleting the transfer removes it and its fee expense together, data identical');
+  });
+  const T1 = mkT(true), tr1 = makeTransfer(T1, { from:'a1', to:'a2', amt:8000, date:'2026-06-05', withFee:true }), PER = periodFor('2026-06-10', 1), oc = otherCatId(T1);
+  eq([sum(inPeriod(T1.expenses, PER)), mascotFacts(T1, '2026-06-10').by(oc), T1.transfers.length], [8, 8, 1], 'the fee counts as spending in the month and in the Other category');
+  const T2 = mkT(true); makeTransfer(T2, { from:'a1', to:'a2', amt:8000, date:'2026-06-05', withFee:false }); bx(T2, oc, 8, '2026-06-05');
+  eq(JSON.stringify([projectBalances(T1, BT, 60), overdraftReport(T1, BT)]) === JSON.stringify([projectBalances(T2, BT, 60), overdraftReport(T2, BT)]), true, 'forecast and overdraft use the fee like a normal 8 EGP expense');
+  const T3 = mkT(false), tr3 = makeTransfer(T3, { from:'a1', to:'a2', amt:8000, date:'2026-06-05', withFee:true }), T4 = mkT(true), tr4 = makeTransfer(T4, { from:'a1', to:'a2', amt:8000, date:'2026-06-05', withFee:false });
+  eq([tr3.fee, T3.expenses.length, tr4.fee, T4.expenses.length, Object.keys(tr4).sort()], [undefined, 0, undefined, 0, ['amt', 'date', 'from', 'id', 'to', 'ts']], 'no fee when the option is off or the chip is off: the transfer is exactly as before');
+  const fa = mascotFacts(T1, '2026-06-05'); eq([fa.last, fa.gap, fa.streak, situationCodes(T1, '2026-06-20').includes('no_log'), bubbleCandidates(T1, '2026-06-20', new Set()).some(c => /no_log|log/.test(c.id))], ['', 0, 0, false, false], 'an automatic fee is not something the user logged');
+  bx(T1, oc, 50, '2026-06-01'); eq([mascotFacts(T1, '2026-06-05').last, longestNoSpend(T1, '2026-06-20') >= 0], ['2026-06-01', true], 'last logged date ignores the automatic fee');
+  const dsv = data; try { data = T1; renderAdd(); const rc = $('recent').querySelectorAll('.rrow').length; eq(rc, 1, 'Recent lists only the expense the user logged'); } finally { data = dsv; renderAdd(); }
+  const mm = migrate({ cats:defaults().cats, expenses:[{ id:'x', amt:8, cat:'c8', date:'2026-06-01', auto:true, transferId:'nope' }, { id:'y', amt:8, cat:'c8', date:'2026-06-01', auto:'yes' }, { id:'ok', amt:8, cat:'c8', date:'2026-06-01', auto:true, transferId:'t' }], income:[], streams:[], startDay:1, transfers:[{ id:'t', from:'a1', to:'a1', amt:100, fee:8, date:'2026-06-01' }, { id:'u', from:'a1', to:'a1', amt:100, fee:'bad', date:'2026-06-01' }, null] });
+  eq([mm.expenses.map(x => x.id), mm.expenses.map(x => x.auto), mm.transfers.map(x => x.fee), JSON.stringify(migrate(JSON.parse(JSON.stringify(mm)))) === JSON.stringify(mm)], [['y', 'ok'], [undefined, true], [8, undefined], true], 'migration drops an orphan automatic expense, cleans bad flags and fees, and is idempotent');
   }
   console.log('self-check finished (no assertion errors above = pass)');
 }
