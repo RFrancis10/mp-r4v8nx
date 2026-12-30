@@ -345,6 +345,7 @@ function migrate(d) {
     e.end = typeof e.end === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.end) && e.end >= e.date ? e.end : ''; });
   d.investments.forEach(v => { v.name = String(v.name || 'Investment'); v.type = String(v.type || 'Other'); v.note = v.note || ''; if (!Array.isArray(v.plan)) v.plan = [];
     v.plan.forEach(x => { x.amt = +x.amt || 0; x.paid = !!x.paid; if (!x.id) x.id = uid(); if (x.src !== 'phase' && x.src !== 'lump') delete x.src; });
+    v.plan.sort((a, b) => String(a.date).localeCompare(String(b.date))); // older saves could hold rows out of order; "next" relies on date order
     const bf = v.before && typeof v.before === 'object' ? v.before : {}; v.before = { amt:+bf.amt > 0 ? +bf.amt : 0, asOf:typeof bf.asOf === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(bf.asOf) ? bf.asOf : '' };
     v.instBefore = +v.instBefore >= 1 ? Math.floor(v.instBefore) : 0; v.phaseStart = typeof v.phaseStart === 'string' ? v.phaseStart : '';
     v.phases = (Array.isArray(v.phases) ? v.phases : []).filter(p => p && +p.amt > 0 && +p.n >= 1).map(p => ({ amt:+p.amt, n:Math.floor(+p.n), every:[1, 3, 12].includes(+p.every) ? +p.every : 1 }));
@@ -1780,9 +1781,10 @@ function planStats(v) {
   const paid = v.plan.filter(x => x.paid), open = v.plan.filter(x => !x.paid);
   const paidSum = sum(paid.map(x => ({ amt:(data.contribs.find(c => c.id === x.contribId) || x).amt }))), openSum = sum(open);
   const bf = v.before && v.before.amt > 0 ? v.before.amt : 0, ib = v.instBefore || 0;
-  return { paidN:paid.length, openN:open.length, paidSum, openSum, total:v.plan.length, committed:paidSum + openSum, before:bf, instBefore:ib, doneN:ib + paid.length, allN:ib + v.plan.length, doneAmt:bf + paidSum, allAmt:bf + paidSum + openSum, finite:v.rule ? v.rule.count != null : v.plan.length > 0, next:open[0] || null };
+  return { paidN:paid.length, openN:open.length, paidSum, openSum, total:v.plan.length, committed:paidSum + openSum, before:bf, instBefore:ib, doneN:ib + paid.length, allN:ib + v.plan.length, doneAmt:bf + paidSum, allAmt:bf + paidSum + openSum, finite:v.rule ? v.rule.count != null : v.plan.length > 0, next:earliestOpen(v) };
 }
-function nextInst() { let best = null; data.investments.forEach(v => { const x = v.plan.filter(i => !i.paid)[0]; if (x && (!best || x.date < best.item.date)) best = { inv:v, item:x }; }); return best; }
+const earliestOpen = v => v.plan.filter(i => !i.paid).reduce((m, i) => !m || i.date < m.date ? i : m, null);
+function nextInst() { let best = null; data.investments.forEach(v => { const x = earliestOpen(v); if (x && (!best || x.date < best.item.date)) best = { inv:v, item:x }; }); return best; }
 function investHero() {
   const g = grossOf(data), nx = nextInst(), t = today();
   return h('div', { class:'hero' }, h('div', { class:'lbl', text:'Invested so far' }), h('div', { class:'hero-big', text:fmt(g.before + g.inn - g.out) }),
@@ -1941,9 +1943,9 @@ function investForm(f) {
   const mode = (v, l) => h('button', { class:f.mode === v ? 'sel' : '', 'aria-pressed':String(f.mode === v), text:l, onclick: () => { f.mode = v; renderInvest(); } });
   card.append(h('div', { class:'segc' }, mode('none', 'No plan'), mode('monthly', 'Same amount every month'), mode('phases', 'Build schedule (phases and lump sums)'), mode('custom', 'Custom or pasted schedule')));
   const paidField = () => card.append(h('div', { class:'pf-l', text:'Installments already paid (optional)' }), h('input', { type:'number', min:0, inputMode:'numeric', value:f.instPaid, placeholder:'0', 'aria-label':'Installments already paid', oninput:set('instPaid') }),
-    h('div', { class:'muted', style:'margin-top:6px', text:'Entering 8 paid installments of 5,000? Put 40,000 in Already invested above. The two fields are separate.' }));
+    h('div', { class:'muted', style:'margin-top:6px', text:'Entering 8 paid installments of 5,000? Put 40,000 in Already invested above. The two fields are separate. Paid installments are not added to the schedule, so set the date below to the NEXT installment you still have to pay.' }));
   if (f.mode === 'phases') {
-    card.append(h('div', { class:'pf-l', text:'First installment date' }), h('input', { type:'date', value:f.start, 'aria-label':'First installment date', onchange: e => { f.start = e.target.value; upd(); } }),
+    card.append(h('div', { class:'pf-l', text:'Next installment to pay (date)' }), h('input', { type:'date', value:f.start, 'aria-label':'Next installment to pay, date', onchange: e => { f.start = e.target.value; upd(); } }),
       h('div', { class:'muted', style:'margin-top:6px', text:'Each phase starts right after the one before. Short months use their last day.' }));
     f.phases.forEach((p, i) => card.append(h('div', { class:'phrow' }, h('div', { class:'pht', text:'Phase ' + (i + 1) }),
       h('label', { class:'phl' }, h('span', { text:'Amount (EGP)' }), h('input', { inputMode:'decimal', value:p.amt, placeholder:'e.g. 5000', 'aria-label':'Phase ' + (i + 1) + ' amount', oninput: e => { p.amt = e.target.value; upd(); } })),
@@ -1969,7 +1971,7 @@ function investForm(f) {
   }
   if (f.mode === 'monthly') {
     card.append(h('div', { class:'pf-l', text:'Amount per installment (EGP)' }), h('input', { inputMode:'decimal', value:f.amt, placeholder:'Amount', 'aria-label':'Amount per installment', oninput:set('amt') }),
-      h('div', { class:'pf-l', text:'First installment date' }), h('input', { type:'date', value:f.start, 'aria-label':'First installment date', onchange:set('start') }),
+      h('div', { class:'pf-l', text:'Next installment to pay (date)' }), h('input', { type:'date', value:f.start, 'aria-label':'Next installment to pay, date', onchange:set('start') }),
       h('div', { class:'muted', style:'margin-top:6px', text:'Repeats on the same day each month. Short months use their last day.' }),
       h('label', { class:'chk' }, h('input', { type:'radio', name:'endm', checked:f.forever, onchange: () => { f.forever = true; renderInvest(); } }), h('span', { text:'Until I stop' })),
       h('label', { class:'chk' }, h('input', { type:'radio', name:'endm', checked:!f.forever, onchange: () => { f.forever = false; renderInvest(); } }), h('span', { text:'A set number of installments (total, paid ones included)' })),
