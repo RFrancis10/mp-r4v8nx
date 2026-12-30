@@ -101,7 +101,7 @@ section { display:none; } section.on { display:block; } nav button[hidden] { dis
 .su-bg { position:absolute; inset:0; overflow:hidden; pointer-events:none; background:radial-gradient(ellipse at 68% 28%, rgba(var(--accent-rgb),.20), transparent 58%), radial-gradient(ellipse at 50% 50%, transparent 45%, rgba(0,0,0,.6) 100%), #070c0c; }
 .su-beam { position:absolute; top:-30%; left:-25%; width:62%; height:160%; transform:rotate(22deg); background:linear-gradient(90deg, transparent, rgba(255,255,255,.045) 40%, rgba(var(--accent-rgb),.10) 56%, transparent); }
 #setup.fx .su-beam { animation:suBeam 14s ease-in-out infinite alternate; } @keyframes suBeam { to { transform:rotate(22deg) translateX(95%); } }
-.tw { position:absolute; left:0; top:0; pointer-events:none; } .tw.ff { z-index:2; } .tl.f { box-shadow:0 18px 30px -8px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.08); }
+.tw { position:absolute; left:0; top:0; pointer-events:none; z-index:1; } .tw.ff { z-index:0; } .tw.fly { z-index:3; } .bd-rail { z-index:1; } .tl.f { box-shadow:0 10px 22px -8px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.06); } .tl.f.far { filter:blur(1.2px); }
 #setup.fx .tw.fl { animation:suBob var(--d) ease-in-out var(--dl) infinite alternate; } @keyframes suBob { from { transform:translate(0,0) rotate(-1.2deg); } to { transform:translate(var(--dx), var(--dy)) rotate(1.2deg); } }
 #setup.paused .su-beam, #setup.paused .tw { animation-play-state:paused; }
 .su-card { position:relative; z-index:2; flex:1; min-height:0; display:flex; flex-direction:column; margin-top:-26px; background:linear-gradient(rgba(20,31,30,.96), rgba(9,15,15,.99)); border-radius:26px 26px 0 0; border-top:1px solid rgba(255,255,255,.12); box-shadow:0 -16px 44px rgba(0,0,0,.55); }
@@ -3687,10 +3687,21 @@ function suDonut(ids, flags) { // pure: one slice per category (length out of 10
   const on = ids.filter(id => flags[id] !== false), wt = id => SU_W[ids.indexOf(id) % SU_W.length], tot = on.reduce((s, id) => s + wt(id), 0); let off = 0;
   return ids.map(id => { if (flags[id] === false || !tot) return { id, len:0, off }; const len = wt(id) / tot * 100, r = { id, len:Math.max(0, len - 1.2), off }; off += len; return r; });
 }
-const SU_FLOAT = { bills:[-70, 150, -12], invest:[200, 140, 10], owed:[-50, 300, 7], events:[210, 290, -9], holidays:[70, 215, -5], cats:[130, 350, 12], accts:[-20, 385, 3] }, SU_LOOPS = 5; // where each tile floats, until it is chosen: x, y, tilt
-function suFloats(keys, mo) { // pure: the tiles not in their slot float. Only the first SU_LOOPS of them drift (cheap), and none do without motion (Quiet, reduced motion, self-check): they simply sit
-  let n = 0; if (mo === undefined) mo = motionOk();
-  return SU_ORDER.filter(k => SU_FLOAT[k] && !keys.includes(k)).map((k, i) => { const f = SU_FLOAT[k], loop = !!mo && n < SU_LOOPS; if (loop) n++; return { k, x:f[0], y:f[1], r:f[2], d:7 + (i * 1.3) % 5, dl:-i * 1.7, dx:i % 2 ? 9 : -9, dy:i % 3 ? -10 : 8, loop }; });
+const SU_FSPEC = { bills:['l', .12, -8, .85], owed:['l', .5, 6, .85], holidays:['l', .9, -5, .72], invest:['r', .2, 7, .85], events:['r', .6, -7, .85], cats:['r', .96, 5, .72], accts:['t', .45, -3, .8] }, SU_LOOPS = 5; // where each unchosen tile floats: side of the board, position along it, tilt, size (smaller = farther away)
+function suFloatSpots(m) { // pure: spots in the stage OUTSIDE the board, off its left, right and top edges (partly cropped by the screen), never over its middle. m = free margins around the board in board units
+  const B = { x:-56, y:0, w:SU_BW + 56, h:SU_BH }, out = {}, f = .14, push = v => Math.max(0, Math.min(30, (v || 0) * .25)); m = m || {};
+  Object.entries(SU_FSPEC).forEach(([k, [side, along, r, sc]]) => { const w = SU_WIDE[k] ? SU_BW : 144, hh = SU_WIDE[k] || 80, vw = w * sc, vh = hh * sc; let cx, cy; // the visual centre; only 14% of the tile reaches into the board
+    if (side === 'l') { cx = B.x + f * vw - vw / 2 - push(m.l); cy = B.y + along * B.h; } else if (side === 'r') { cx = B.x + B.w - f * vw + vw / 2 + push(m.r); cy = B.y + along * B.h; } else { cx = B.x + along * B.w; cy = B.y + f * vh - vh / 2 - push(m.t); }
+    out[k] = { x:cx - w / 2, y:cy - hh / 2, r, s:sc, o:sc < .8 ? .5 : .66, far:sc < .8, w, h:hh }; });
+  return out;
+}
+function suOverlap(sp) { // pure: the share of a floating tile (its tilted bounding box) that lies over the board
+  const B = { x:-56, y:0, w:SU_BW + 56, h:SU_BH }, vw = sp.w * sp.s, vh = sp.h * sp.s, a = Math.abs(sp.r) * Math.PI / 180, bw = vw * Math.cos(a) + vh * Math.sin(a), bh = vw * Math.sin(a) + vh * Math.cos(a), cx = sp.x + sp.w / 2, cy = sp.y + sp.h / 2;
+  const ox = Math.max(0, Math.min(cx + bw / 2, B.x + B.w) - Math.max(cx - bw / 2, B.x)), oy = Math.max(0, Math.min(cy + bh / 2, B.y + B.h) - Math.max(cy - bh / 2, B.y)); return ox * oy / (bw * bh);
+}
+function suFloats(keys, mo, spots) { // pure: the tiles not in their slot float. Only the first SU_LOOPS of them drift (cheap), and none do without motion (Quiet, reduced motion, self-check): they simply sit
+  let n = 0; if (mo === undefined) mo = motionOk(); spots = spots || suFloatSpots();
+  return SU_ORDER.filter(k => spots[k] && !keys.includes(k)).map((k, i) => { const f = spots[k], loop = !!mo && n < SU_LOOPS; if (loop) n++; return Object.assign({ k, d:7 + (i * 1.3) % 5, dl:-i * 1.7, dx:i % 2 ? 10 : -10, dy:i % 3 ? -8 : 9, loop }, f); });
 }
 function suDefaults(d, rerun) { // what the setup starts with. First run: nothing optional is chosen (Expenses and Other stay on). Run again: exactly what is on now
   const oid = otherCatId(d), mods = Object.assign({}, d.modules), cats = Object.fromEntries(d.cats.map(c => [c.id, catOn(c)]));
@@ -3721,20 +3732,21 @@ function setupPreview(o) { // o.motion forces the motion path on or off and o.dr
   const pick = () => ORIG[Math.floor(Math.random() * ORIG.length)], from = s => { const q = pick(); return 'translate(' + (s.x + q[0]) + 'px,' + (s.y + q[1]) + 'px) rotate(' + q[2] + 'deg) scale(.6)'; };
   const EASE = 'cubic-bezier(.34,1.5,.5,1)';
   P.keys = (mods, x) => { x = x || { cats:true, accts:true }; return SU_ORDER.filter(k => k === 'head' || k === 'month' || (k === 'cats' ? x.cats : k === 'accts' ? x.accts : mods[k] !== false)); }; // x: whether the donut and accounts tiles have joined the board
-  const ftf = f => 'translate(' + f.x + 'px,' + f.y + 'px) rotate(' + f.r + 'deg) scale(.92)';
+  const ftf = f => 'translate(' + f.x + 'px,' + f.y + 'px) rotate(' + f.r + 'deg) scale(' + f.s + ')'; P.spots = suFloatSpots(); let st = null;
   P.slots = () => { const r = {}; SU_ORDER.forEach(k => { if (tiles[k].dataset.on === '1') r[k] = { x:+tiles[k].dataset.x, y:+tiles[k].dataset.y }; }); return r; };
   P.apply = (mods, mode, x) => { // mode 'now': no animation. 'enter': assemble, 30ms apart. otherwise: a chosen tile flies from where it floats into its slot, an unchosen one floats away again, the rest slide
-    const keys = P.keys(mods, x), next = suSlots(keys), fl = Object.fromEntries(suFloats(keys, mo()).map(f => [f.k, f])), go = mo() && mode !== 'now', old = P.last; let i = 0;
+    st = { mods, x }; const keys = P.keys(mods, x), next = suSlots(keys), fl = Object.fromEntries(suFloats(keys, mo(), P.spots).map(f => [f.k, f])), go = mo() && mode !== 'now', old = P.last; let i = 0;
+    const lift = (t, w, a) => { w.classList.add('fly'); const off = () => w.classList.remove('fly'); if (a) a.onfinish = off; else off(); }; // while it flies it stays above the board
     SU_ORDER.forEach(k => { const t = tiles[k], w = wraps[k], s = next[k], f = fl[k], was = t.dataset.on === '1', init = t.dataset.init === '1'; if (t._a) { t._a.cancel(); t._a = null; } t.hidden = false; t.dataset.init = '1';
       if (s) { t.dataset.on = '1'; t.dataset.x = s.x; t.dataset.y = s.y; t.style.transform = tr(s); t.style.opacity = ''; t.classList.remove('f'); w.classList.remove('fl', 'ff');
-        if (go && !was) { const enter = mode === 'enter' || !SU_FLOAT[k], q = SU_FLOAT[k] ? { x:SU_FLOAT[k][0], y:SU_FLOAT[k][1], r:SU_FLOAT[k][2] } : null;
-          t._a = anim(t, [{ transform:enter || !q ? from(s) : ftf(q), opacity:enter ? 0 : .88 }, { transform:tr(s), opacity:1 }], { duration:mode === 'enter' ? 420 : 520, delay:mode === 'enter' ? i++ * 30 : 0, easing:EASE, fill:'backwards' }); }
+        if (go && !was) { const q = P.spots[k], enter = mode === 'enter' || !q;
+          const a = t._a = anim(t, [{ transform:enter ? from(s) : ftf(q), opacity:enter ? 0 : q.o }, { transform:tr(s) + ' scale(1.04)', opacity:1, offset:.8 }, { transform:tr(s), opacity:1 }], { duration:mode === 'enter' ? 420 : 520, delay:mode === 'enter' ? i++ * 30 : 0, easing:EASE, fill:'backwards' }); if (!enter) lift(t, w, a); }
         else if (go && was && old[k] && (old[k].x !== s.x || old[k].y !== s.y)) t._a = anim(t, [{ transform:tr(old[k]) }, { transform:tr(s) }], { duration:300, easing:'ease' }); }
-      else if (f) { t.dataset.on = '0'; t.dataset.x = ''; t.dataset.y = ''; t.style.transform = ftf(f); t.style.opacity = '.88'; t.classList.add('f'); w.classList.remove('fl'); w.classList.add('ff');
+      else if (f) { t.dataset.on = '0'; t.dataset.x = ''; t.dataset.y = ''; t.style.transform = ftf(f); t.style.opacity = f.o; t.classList.add('f'); t.classList.toggle('far', !!f.far); w.classList.remove('fl'); w.classList.add('ff');
         w.style.setProperty('--d', f.d + 's'); w.style.setProperty('--dl', f.dl + 's'); w.style.setProperty('--dx', f.dx + 'px'); w.style.setProperty('--dy', f.dy + 'px');
         const drift = () => { if (f.loop) w.classList.add('fl'); }; // floating tiles drift again once they have landed
-        if (go && was && old[k]) { const a = t._a = anim(t, [{ transform:tr(old[k]), opacity:1 }, { transform:ftf(f), opacity:.88 }], { duration:460, easing:'cubic-bezier(.3,.8,.3,1)' }); if (a) a.onfinish = drift; else drift(); }
-        else { if (go && !init) t._a = anim(t, [{ opacity:0, transform:ftf(f) + ' translateY(18px)' }, { opacity:.88, transform:ftf(f) }], { duration:520, delay:i++ * 30, easing:'ease-out', fill:'backwards' }); drift(); } } });
+        if (go && was && old[k]) { w.classList.add('fly'); const a = t._a = anim(t, [{ transform:tr(old[k]), opacity:1 }, { transform:ftf(f), opacity:f.o }], { duration:460, easing:'cubic-bezier(.3,.8,.3,1)' }); if (a) a.onfinish = () => { w.classList.remove('fly'); drift(); }; else { w.classList.remove('fly'); drift(); } }
+        else { if (go && !init) t._a = anim(t, [{ opacity:0, transform:ftf(f) + ' translateY(18px)' }, { opacity:f.o, transform:ftf(f) }], { duration:520, delay:i++ * 30, easing:'ease-out', fill:'backwards' }); drift(); } } });
     P.last = next; P.railSet(mods, go && mode !== 'enter');
   };
   P.railSet = (mods, go) => { let y = 0; SU_RAIL.forEach(([k]) => { const t = ric[k], on = k !== 'invest' || mods.invest !== false, was = t.dataset.on === '1', oy = +t.dataset.y, ty = v => 'translateY(' + v + 'px)'; if (t._a) { t._a.cancel(); t._a = null; }
@@ -3745,7 +3757,8 @@ function setupPreview(o) { // o.motion forces the motion path on or off and o.dr
   P.hello = n => { hi.textContent = suGreeting(n); };
   P.cats = (flags, go) => { const ids2 = ids; dn.classList.toggle('tx', !!go && mo()); const sl = suDonut(ids2, flags); sl.forEach(x => { const c = dn.querySelector('[data-id="' + x.id + '"]'); if (c) { c.style.strokeDasharray = x.len.toFixed(2) + ' 100'; c.style.strokeDashoffset = (-x.off).toFixed(2); } }); dn.querySelector('text').textContent = sl.filter(x => x.len > 0).length || ''; return sl; };
   P.look = (accent, theme) => { const n = parseInt(accent.slice(1), 16); bd.style.setProperty('--ba', accent); bd.style.setProperty('--ba-soft', 'rgba(' + [n >> 16, (n >> 8) & 255, n & 255].join(',') + ',.22)'); bd.classList.toggle('lt', theme === 'light' || (theme !== 'dark' && !matchMedia('(prefers-color-scheme: dark)').matches)); };
-  P.fit = () => { const w = el.clientWidth, hh = el.clientHeight; if (w && hh) tilt.style.setProperty('--s', Math.min(1.6, Math.max(.5, Math.min(w * 1.1 / (SU_BW + 56), hh * .9 / SU_BH))).toFixed(3)); };
+  P.fit = () => { const w = el.clientWidth, hh = el.clientHeight; if (!w || !hh) return; const s = Math.min(1.6, Math.max(.45, Math.min(w * .95 / (SU_BW + 56), hh * .8 / SU_BH))); tilt.style.setProperty('--s', s.toFixed(3));
+    const m = { l:(w - (SU_BW + 56) * s) / 2 / s, t:(hh - SU_BH * s) / 2 / s }; m.r = m.l; P.spots = suFloatSpots(m); if (st) P.apply(st.mods, 'now', st.x); }; // the free margins around the board decide how far out the floating tiles sit
   P.dock = () => { let i = 0; SU_ORDER.forEach(k => { const t = tiles[k]; if (t.dataset.on !== '1' || !t.animate) return; if (t._a) t._a.cancel(); const s = { x:+t.dataset.x, y:+t.dataset.y }, w = SU_WIDE[k] ? SU_BW : 144;
     t._a = t.animate([{ transform:tr(s), opacity:1 }, { transform:'translate(' + (150 - w / 2) + 'px,' + (SU_BH - 10) + 'px) scale(.35)', opacity:0 }], { duration:300, delay:i++ * 12, easing:'cubic-bezier(.5,0,.8,.4)', fill:'forwards' }); }); };
   return P;
@@ -4458,6 +4471,8 @@ if (location.hash === '#test') {
     const pc = setupPreview({ motion:true, dry:true }), pc2 = setupPreview({ motion:false }); pc.apply({}, 'now'); pc2.apply({}, 'now'); const m0 = pc.anims;
     pc.apply({ bills:true, invest:false, owed:false, events:false, holidays:false }, 'x', { cats:false, accts:false }); pc2.apply({ bills:true, invest:false, owed:false, events:false, holidays:false }, 'x', { cats:false, accts:false });
     eq([Object.keys(pc2.slots()), JSON.stringify(pc.slots()) === JSON.stringify(pc2.slots()), pc.anims > m0, pc2.anims], [['head', 'month', 'bills'], true, true, 0], 'choosing a tile moves only it into the board; the motion-free path lands on the same slots with no animation');
+    const lay = { phone:{ l:93, r:93, t:59 }, wide:{ l:60, r:60, t:60 }, none:{} }, ovl = Object.fromEntries(Object.entries(lay).map(([n, m]) => [n, Math.max(...Object.values(suFloatSpots(m)).map(suOverlap))]));
+    eq([ovl.phone <= .25, ovl.wide <= .25, ovl.none <= .25, Object.keys(suFloatSpots({})).length, Object.values(suFloatSpots({})).every(s => s.s < 1 && s.o < 1)], [true, true, true, 7, true], 'floating tiles stay outside the board (at most 25% overlap), smaller and dimmer than the tiles on it');
     eq(MODS.length, 6, 'six module tiles'); eq(TIPS_ENABLED, false, 'the expert tip library is dormant');
     eq([!$('setup'), pm.anims >= 0], [true, true], 'the stage preview built in the self-check never reaches the page');
     { // tip library hidden, small-reward preview, and receiving owed money from every place it shows
