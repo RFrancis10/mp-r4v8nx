@@ -93,22 +93,41 @@ section { display:none; } section.on { display:block; } nav button[hidden] { dis
 .mchip.cp .mi { width:28px; height:28px; border-radius:10px; } .mchip.cp .mt { align-items:center; } .mchip.cp .mt b { font-size:12px; line-height:1.15; font-weight:700; }
 .mchip.cp .ck { top:5px; right:5px; width:18px; height:18px; border-width:1.5px; } .mchip.cp .ck svg { width:11px; height:11px; }
 .mchip:not([aria-pressed="true"]):not(.cp):not(.mnew):not(:disabled) .mt, .mchip:not([aria-pressed="true"]):not(.cp):not(.mnew):not(:disabled) .mi { opacity:.65; }
-#setup { position:fixed; inset:0; z-index:40; background:var(--bg); display:flex; flex-direction:column; }
-#setup.anim { animation:fadeIn .22s ease-out; } .su-body { flex:1; min-height:0; overflow-y:auto; padding:14px 16px 0; width:100%; max-width:520px; margin:0 auto; } .su-q { font-size:22px; font-weight:800; margin-bottom:6px; }
+/* first-run setup: a full-screen dark stage (always dark, whatever the app theme) with a tilted board of mini cards. Tiles fly in and out; only transform and opacity move */
+@property --ba { syntax:'<color>'; inherits:true; initial-value:#0f9d8a; } @property --ba-soft { syntax:'<color>'; inherits:true; initial-value:rgba(15,157,138,.22); }
+#setup { position:fixed; inset:0; z-index:40; display:flex; flex-direction:column; overflow:hidden; background:#070c0c; color:var(--text); color-scheme:dark;
+  --bg:#070c0c; --surface:#121c1b; --surface-2:#1b2a28; --text:#e8f1ef; --muted:#93a9a5; --line:#2b3d3a; --bd:rgba(255,255,255,.08); --edge:inset 0 1px 0 rgba(255,255,255,.06); --card-sh:0 1px 2px rgba(0,0,0,.5), 0 12px 26px -8px rgba(0,0,0,.55); --accent-soft:rgba(var(--accent-rgb),.24); --accent-faint:rgba(var(--accent-rgb),.14); }
+#setup.anim { animation:fadeIn .22s ease-out; } #setup.anim .su-card { animation:suUp .5s cubic-bezier(.2,.9,.3,1) both; } @keyframes suUp { from { transform:translateY(46px); opacity:0; } to { transform:none; opacity:1; } }
+.su-bg { position:absolute; inset:0; overflow:hidden; pointer-events:none; background:radial-gradient(ellipse at 68% 28%, rgba(var(--accent-rgb),.20), transparent 58%), radial-gradient(ellipse at 50% 50%, transparent 45%, rgba(0,0,0,.6) 100%), #070c0c; }
+.su-beam { position:absolute; top:-30%; left:-25%; width:62%; height:160%; transform:rotate(22deg); background:linear-gradient(90deg, transparent, rgba(255,255,255,.045) 40%, rgba(var(--accent-rgb),.10) 56%, transparent); }
+#setup.fx .su-beam { animation:suBeam 14s ease-in-out infinite alternate; } @keyframes suBeam { to { transform:rotate(22deg) translateX(95%); } }
+.su-amb { position:absolute; inset:0; pointer-events:none; } .gh { position:absolute; border-radius:14px; background:rgba(var(--accent-rgb),.09); border:1px solid rgba(255,255,255,.07); filter:blur(3px); opacity:.6; }
+#setup.fx .gh { animation:suDrift var(--d) ease-in-out var(--dl) infinite alternate; } @keyframes suDrift { to { transform:translate(var(--dx), var(--dy)); } }
+#setup.paused .su-beam, #setup.paused .gh { animation-play-state:paused; }
+.su-card { position:relative; z-index:2; flex:1; min-height:0; display:flex; flex-direction:column; margin-top:-26px; background:linear-gradient(rgba(20,31,30,.96), rgba(9,15,15,.99)); border-radius:26px 26px 0 0; border-top:1px solid rgba(255,255,255,.12); box-shadow:0 -16px 44px rgba(0,0,0,.55); }
+.su-body { flex:1; min-height:0; overflow-y:auto; padding:18px 16px 0; width:100%; max-width:520px; margin:0 auto; } .su-q { font-size:22px; font-weight:800; margin-bottom:6px; } .su-q:focus { outline:none; }
 .su-foot { width:100%; max-width:520px; margin:0 auto; padding:10px 16px calc(12px + env(safe-area-inset-bottom)); } .su-foot .row { gap:10px; }
 .su-prog { display:flex; gap:6px; margin-bottom:12px; } .su-prog i { flex:1; height:5px; border-radius:99px; background:var(--line); transition:background .25s; } .su-prog i.on { background:var(--accent); }
 .seg3 { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
-.pv { flex:none; height:40%; max-height:340px; min-height:210px; display:flex; align-items:center; justify-content:center; overflow:hidden; perspective:800px; background:linear-gradient(var(--accent-soft), transparent); padding-top:env(safe-area-inset-top); }
+.pv { position:relative; z-index:1; flex:0 0 50%; perspective:900px; pointer-events:none; }
+@media (max-height:700px) and (max-width:699px) { .pv { flex-basis:40%; } .su-sub { display:none; } .su-q { font-size:20px; } }
+@media (min-width:700px) { #setup { flex-direction:row; } .su-card { order:-1; flex:0 0 min(440px, 42vw); margin:24px 0 24px 24px; border-radius:26px; border:1px solid rgba(255,255,255,.12); } .pv { flex:1; } }
 .su-foot .link { display:flex; align-items:center; justify-content:center; margin:6px auto 0; }
-.pv3 { width:252px; transform:scale(.74) rotateX(14deg) rotateY(-17deg) rotateZ(1.5deg); transform-style:preserve-3d; } .pv-hi { font-size:13px; font-weight:800; margin:0 2px 6px; }
-.pv-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; } .pc { background:var(--surface); border:1px solid var(--bd); border-radius:12px; padding:8px; box-shadow:var(--card-sh); min-height:58px; } .pc.wide { grid-column:1/-1; } .pc[hidden], .pn[hidden] { display:none; }
-.pt { font-size:9px; font-weight:800; color:var(--muted); text-transform:uppercase; letter-spacing:.4px; margin-bottom:5px; } .pb { font-size:12px; font-weight:800; }
-.pl { height:5px; border-radius:3px; background:var(--surface-2); margin-top:5px; width:70%; } .pl.s { width:45%; } .pring { display:flex; align-items:center; gap:10px; }
-.pr { display:flex; align-items:center; gap:5px; margin:4px 0; } .pr b { width:9px; height:9px; border-radius:50%; border:1.5px solid var(--accent); flex:none; } .pr b.d { background:var(--accent); } .pr span { height:5px; border-radius:3px; background:var(--surface-2); flex:1; }
-.pbars { display:flex; align-items:flex-end; gap:4px; height:34px; } .pbars i { flex:1; background:var(--accent); border-radius:3px 3px 0 0; opacity:.85; }
-.pdots { display:grid; grid-template-columns:repeat(7,1fr); gap:3px; } .pdots i { aspect-ratio:1; border-radius:50%; background:var(--surface-2); } .pdots i.on { background:var(--accent); }
-.pv-nav { display:flex; justify-content:space-around; margin-top:8px; background:var(--surface); border:1px solid var(--bd); border-radius:99px; padding:6px 8px; box-shadow:var(--card-sh); }
-.pn { display:inline-flex; color:var(--muted); padding:3px 8px; border-radius:99px; } .pn.on { color:var(--accent); background:var(--accent-soft); }
+.pv3 { position:absolute; left:50%; top:calc(50% + env(safe-area-inset-top) / 2); width:356px; height:470px; margin:-235px 0 0 -178px; transform:scale(var(--s, .9)) rotateX(calc(14deg + var(--ry, 0deg))) rotateY(calc(-20deg + var(--rx, 0deg))) rotateZ(3deg); transition:transform .25s ease-out; }
+.bd { position:absolute; inset:0; --ba:#0f9d8a; --ba-soft:rgba(15,157,138,.22); --tb:#15221f; --tb2:#21352f; --tt:#e8f1ef; --tm:#8ea6a1; --tbd:rgba(255,255,255,.10); --tsh:0 14px 26px -10px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.07); }
+.bd.lt { --tb:#ffffff; --tb2:#e6efed; --tt:#0e1e1c; --tm:#58706c; --tbd:rgba(14,40,36,.08); --tsh:0 14px 28px -10px rgba(0,0,0,.5), inset 0 1px 0 #fff; }
+#setup.mo .bd { transition:--ba .4s ease, --ba-soft .4s ease; } #setup.mo .tl, #setup.mo .bd-rail { transition:background-color .35s, color .35s, border-color .35s; }
+.bd-main { position:absolute; left:56px; top:0; width:300px; height:470px; } .bd-rail { position:absolute; left:0; top:0; width:44px; height:470px; border-radius:16px; background:var(--tb); border:1px solid var(--tbd); box-shadow:var(--tsh); }
+.rn { position:absolute; left:5px; top:12px; width:32px; height:32px; border-radius:10px; display:flex; align-items:center; justify-content:center; color:var(--tm); } .rn.on { color:var(--ba); background:var(--ba-soft); } #setup .rn[hidden] { display:none; }
+.tl { position:absolute; left:0; top:0; box-sizing:border-box; padding:9px 10px; border-radius:14px; background:var(--tb); color:var(--tt); border:1px solid var(--tbd); box-shadow:var(--tsh); overflow:hidden; font-size:10px; line-height:1.2; }
+#setup .tl[hidden] { display:none; } .tl.ex::after { content:'example'; position:absolute; right:7px; top:6px; font-size:6.5px; font-weight:700; letter-spacing:.3px; color:var(--tm); opacity:.75; border:1px solid var(--tbd); border-radius:99px; padding:1px 4px; }
+.tl .tt { font-size:8px; font-weight:800; letter-spacing:.5px; text-transform:uppercase; color:var(--tm); margin-bottom:5px; } .tl .bg { font-size:15px; font-weight:800; } .tl .sm { font-size:8.5px; color:var(--tm); font-weight:600; margin-top:2px; }
+.tl.hd { display:flex; align-items:center; gap:8px; padding:0 10px; } .tl .av { width:18px; height:18px; border-radius:50%; background:var(--ba); flex:none; } .tl .hi { font-weight:800; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .tl .tg { margin-left:auto; font-size:8px; font-weight:700; color:var(--ba); background:var(--ba-soft); padding:3px 7px; border-radius:99px; flex:none; }
+.tl .mr { display:flex; align-items:center; gap:12px; } .tl .mr svg { flex:none; } .tl .rw { display:flex; align-items:center; gap:5px; font-size:8.5px; font-weight:600; margin:5px 0; } .tl .rw b { width:8px; height:8px; border-radius:50%; border:1.5px solid var(--ba); flex:none; } .tl .rw b.d { background:var(--ba); } .tl .rw span { flex:1; } .tl .rw em { font-style:normal; color:var(--tm); }
+.tl .bars { display:flex; align-items:flex-end; gap:4px; height:30px; } .tl .bars i { flex:1; background:var(--ba); border-radius:3px 3px 0 0; opacity:.85; } .tl .up { font-style:normal; font-size:9px; font-weight:800; color:var(--ba); }
+.tl .dots { display:grid; grid-template-columns:repeat(7,1fr); gap:3px; } .tl .dots i { aspect-ratio:1; border-radius:50%; background:var(--tb2); } .tl .dots i.on { background:var(--ba); }
+.tl .cd { display:flex; align-items:center; gap:8px; } .tl .dn { flex:none; } .tl .dn circle { fill:none; stroke:var(--ba); stroke-width:6; } .tl .dn .bs { stroke:var(--tb2); } .tl .dn.tx circle { transition:stroke-dasharray .45s ease, stroke-dashoffset .45s ease; }
+.tl .ac3 { display:flex; gap:6px; } .tl .ac { flex:1; border-radius:9px; background:var(--tb2); padding:5px 6px; } .tl .ac b { display:block; font-size:10px; } .tl .ac small { font-size:7.5px; color:var(--tm); font-weight:600; }
 @keyframes fadeIn { from { opacity:0; } to { opacity:1; } } @keyframes slideUp { from { transform:translateY(36px); } to { transform:none; } } @keyframes fadeOut { to { opacity:0; } } @keyframes slideDown { to { transform:translateY(36px); } }
 #txsheet.anim, #inboxsheet.anim { animation:fadeIn .22s ease-out; } #txsheet.anim .sheet, #inboxsheet.anim .sheet { animation:slideUp .22s ease-out; }
 #txsheet.out, #inboxsheet.out, #setup.out { animation:fadeOut .2s ease-in forwards; pointer-events:none; } #txsheet.out .sheet, #inboxsheet.out .sheet { animation:slideDown .2s ease-in forwards; }
@@ -3644,56 +3663,125 @@ const su = { step:0, name:'', mods:{}, cats:{}, accent:'', theme:'', rerun:false
 function applyCatFlags(d, want) { // only the active flags change; the last active one and the catch-all stay on
   d.cats.forEach(c => { if (want[c.id] === false) setCatActive(d, c.id, false); else if (want[c.id] === true) setCatActive(d, c.id, true); });
 }
-function setupPreview() { // a small tilted dashboard made of mini cards. Toggling a chip flies its card in or out
-  const el = h('div', { class:'pv', 'aria-hidden':'true' }), tilt = h('div', { class:'pv3' }), hi = h('div', { class:'pv-hi' }), grid = h('div', { class:'pv-grid' }), bar = h('div', { class:'pv-nav' });
-  const card = (k, cls, html) => { const c = h('div', { class:'pc ' + cls, 'data-m':k }); c.innerHTML = html; return c; };
+// The stage board: one tile per part of the app, absolutely placed in slots. A FLIP pass slides the rest when one flies in or out
+const SU_ORDER = ['head', 'month', 'bills', 'invest', 'owed', 'events', 'holidays', 'cats', 'accts'], SU_WIDE = { head:30, month:88, accts:52 }, SU_BW = 300, SU_BH = 470, SU_RAIL = [['add', 'plus'], ['month', 'chart'], ['invest', 'trend'], ['plan', 'cal'], ['settings', 'sliders']];
+function suSlots(keys) { // pure: stable order, wide tiles on their own row, half tiles two per row, no gaps
+  const out = {}; let y = 0, col = 0;
+  SU_ORDER.filter(k => keys.includes(k)).forEach(k => { const w = SU_WIDE[k];
+    if (w) { if (col) { y += 92; col = 0; } out[k] = { x:0, y, w:SU_BW, h:w }; y += w + 12; }
+    else { out[k] = { x:col ? 156 : 0, y, w:144, h:80 }; if (col) { y += 92; col = 0; } else col = 1; } });
+  return out;
+}
+const suGreeting = n => n ? 'Hi, ' + n : 'Hi there', SU_W = [30, 22, 14, 12, 10, 8, 6, 4, 3, 3, 2, 2];
+function suDonut(ids, flags) { // pure: one slice per category (length out of 100), 0 when the category is switched off
+  const on = ids.filter(id => flags[id] !== false), wt = id => SU_W[ids.indexOf(id) % SU_W.length], tot = on.reduce((s, id) => s + wt(id), 0); let off = 0;
+  return ids.map(id => { if (flags[id] === false || !tot) return { id, len:0, off }; const len = wt(id) / tot * 100, r = { id, len:Math.max(0, len - 1.2), off }; off += len; return r; });
+}
+function suGhosts() { // faint blurred tiles drifting at the edges: none without motion (Quiet, reduced motion, self-check)
+  if (!motionOk()) return [];
+  return [[4, 8, 110, 70, 16, 0, 26, 18], [76, 4, 90, 60, 19, -5, -20, 22], [-4, 46, 100, 64, 14, -3, 24, -16], [84, 52, 120, 72, 18, -8, -26, -14], [10, 80, 96, 60, 20, -2, 18, -20], [62, 84, 110, 66, 15, -6, -18, -12]].map(([l, t, w, hh, d, dl, dx, dy]) => ({ l, t, w, h:hh, d, dl, dx, dy }));
+}
+function setupPreview(o) { // o.motion forces the motion path on or off and o.dry counts animations without playing them (self-check only)
+  o = o || {}; const mo = () => 'motion' in o ? o.motion : motionOk(), P = { anims:0, last:{} };
+  const el = P.el = h('div', { class:'pv', 'aria-hidden':'true' }), tilt = P.tilt = h('div', { class:'pv3' }), bd = P.bd = h('div', { class:'bd' }), main = h('div', { class:'bd-main' }), rail = h('div', { class:'bd-rail' }), tiles = {}, ric = {};
+  const anim = (e, kf, opt) => { P.anims++; return o.dry || !e.animate ? null : e.animate(kf, opt); };
   const dots = Array.from({ length:21 }, (_, i) => '<i' + ([3, 9, 16].includes(i) ? ' class="on"' : '') + '></i>').join('');
-  grid.append(
-    card('month', 'wide', '<div class="pt">Month</div><div class="pring"><svg viewBox="0 0 40 40" width="46" height="46"><circle cx="20" cy="20" r="15" fill="none" stroke="var(--accent-soft)" stroke-width="6"/><circle cx="20" cy="20" r="15" fill="none" stroke="var(--accent)" stroke-width="6" stroke-linecap="round" stroke-dasharray="94" stroke-dashoffset="34" transform="rotate(-90 20 20)"/></svg><div><div class="pb">EGP 8,400</div><div class="pl"></div></div></div>'),
-    card('bills', '', '<div class="pt">Bills</div><div class="pr"><b></b><span></span></div><div class="pr"><b></b><span></span></div><div class="pr"><b class="d"></b><span></span></div>'),
-    card('invest', '', '<div class="pt">Invest</div><div class="pbars"><i style="height:30%"></i><i style="height:48%"></i><i style="height:42%"></i><i style="height:70%"></i><i style="height:90%"></i></div>'),
-    card('owed', '', '<div class="pt">Owed to me</div><div class="pb">EGP 1,200</div><div class="pl"></div><div class="pl s"></div>'),
-    card('events', '', '<div class="pt">Events</div><div class="pdots">' + dots + '</div>'),
-    card('holidays', '', '<div class="pt">Holidays</div><svg viewBox="0 0 40 30" width="40" height="30"><path d="M8 4v22" stroke="var(--muted)" stroke-width="2" stroke-linecap="round"/><path d="M8 5c8-4 12 4 22 0v12c-10 4-14-4-22 0z" fill="var(--accent)"/></svg>'));
-  [['add', 'plus'], ['month', 'chart'], ['invest', 'trend'], ['plan', 'cal'], ['settings', 'sliders']].forEach(([k, ic]) => bar.append(h('span', { class:'pn' + (k === 'add' ? ' on' : ''), 'data-m':k === 'invest' ? 'invest' : '', 'data-t':k }, icon(ic, 14))));
-  tilt.append(hi, grid, bar); el.append(tilt);
-  const apply = (mods, instant) => grid.querySelectorAll('[data-m]').forEach(c => { const k = c.dataset.m, on = k === 'month' || mods[k] !== false; if (instant) c.hidden = !on; else toggleAnim(c, on); });
-  const tabs = (mods, instant) => { const t = bar.querySelector('[data-m="invest"]'); if (instant) t.hidden = mods.invest === false; else toggleAnim(t, mods.invest !== false); };
-  return { el, hi, apply, tabs };
+  const ids = (o.ids || (typeof data !== 'undefined' ? data.cats.map(c => c.id) : [])), donut = '<svg class="dn" viewBox="0 0 40 40" width="46" height="46"><circle class="bs" cx="20" cy="20" r="15.915" style="stroke-dasharray:100 0"/>' + ids.map((id, i) => '<circle data-id="' + id + '" cx="20" cy="20" r="15.915" transform="rotate(-90 20 20)" opacity="' + (1 - (i % 4) * .2).toFixed(1) + '" style="stroke-dasharray:0 100"/>').join('') + '<text x="20" y="22.5" text-anchor="middle" font-size="8" font-weight="800" fill="var(--tt)"></text></svg>';
+  const body = {
+    head:'<span class="av"></span><b class="hi"></b><span class="tg">Today</span>',
+    month:'<div class="tt">Month</div><div class="mr"><svg viewBox="0 0 40 40" width="46" height="46"><circle cx="20" cy="20" r="15" fill="none" stroke="var(--ba-soft)" stroke-width="6"/><circle cx="20" cy="20" r="15" fill="none" stroke="var(--ba)" stroke-width="6" stroke-linecap="round" stroke-dasharray="94" stroke-dashoffset="34" transform="rotate(-90 20 20)"/></svg><div><div class="bg">EGP 8,400</div><div class="sm">left to spend this month</div></div></div>',
+    bills:'<div class="tt">Bills</div><div class="rw"><b></b><span>Rent</span><em>5th</em></div><div class="rw"><b></b><span>Phone</span><em>12th</em></div><div class="rw"><b class="d"></b><span>Gym</span><em>paid</em></div>',
+    invest:'<div class="tt">Invest</div><div class="bars"><i style="height:30%"></i><i style="height:48%"></i><i style="height:42%"></i><i style="height:70%"></i><i style="height:90%"></i></div><span class="up">+4.2%</span>',
+    owed:'<div class="tt">Owed to me</div><div class="bg">EGP 1,200</div><div class="sm">from 2 people</div>',
+    events:'<div class="tt">Events</div><div class="dots">' + dots + '</div>',
+    holidays:'<div class="tt">Holidays</div><svg viewBox="0 0 40 30" width="36" height="26"><path d="M8 4v22" stroke="var(--tm)" stroke-width="2" stroke-linecap="round"/><path d="M8 5c8-4 12 4 22 0v12c-10 4-14-4-22 0z" fill="var(--ba)"/></svg><div class="sm">Eid in 12 days</div>',
+    cats:'<div class="tt">Categories</div><div class="cd">' + donut + '<div class="sm">spending split</div></div>',
+    accts:'<div class="ac3"><div class="ac"><b>2,300</b><small>Cash</small></div><div class="ac"><b>6,100</b><small>Bank</small></div><div class="ac"><b>12,500</b><small>Savings</small></div></div>' };
+  SU_ORDER.forEach(k => { const w = SU_WIDE[k], t = h('div', { class:'tl' + (k === 'head' ? ' hd' : ' ex'), 'data-k':k, style:'width:' + (w ? SU_BW : 144) + 'px;height:' + (w || 80) + 'px' }); t.innerHTML = body[k]; t.hidden = true; tiles[k] = t; main.append(t); });
+  const hi = tiles.head.querySelector('.hi'), dn = tiles.cats.querySelector('.dn'); hi.textContent = suGreeting('');
+  SU_RAIL.forEach(([k, ic]) => { const r = h('span', { class:'rn' + (k === 'add' ? ' on' : ''), 'data-t':k }, icon(ic, 18)); r.hidden = true; ric[k] = r; rail.append(r); });
+  bd.append(rail, main); tilt.append(bd); el.append(tilt);
+  const tr = s => 'translate(' + s.x + 'px,' + s.y + 'px)', ORIG = [[-200, -110, -18], [220, -90, 16], [170, 190, 24], [-170, 170, -22], [0, -200, 12], [0, 220, -14], [-250, 40, 20]];
+  const pick = () => ORIG[Math.floor(Math.random() * ORIG.length)], from = s => { const q = pick(); return 'translate(' + (s.x + q[0]) + 'px,' + (s.y + q[1]) + 'px) rotate(' + q[2] + 'deg) scale(.6)'; };
+  const EASE = 'cubic-bezier(.34,1.5,.5,1)';
+  P.keys = mods => SU_ORDER.filter(k => k === 'head' || k === 'month' || k === 'cats' || k === 'accts' || mods[k] !== false);
+  P.slots = () => { const r = {}; SU_ORDER.forEach(k => { if (tiles[k].dataset.on === '1') r[k] = { x:+tiles[k].dataset.x, y:+tiles[k].dataset.y }; }); return r; };
+  P.apply = (mods, mode) => { // mode 'now': no animation. 'enter': assemble, 30ms apart. otherwise: toggle (fly in, fly out, the rest slide)
+    const next = suSlots(P.keys(mods)), go = mo() && mode !== 'now', old = P.last; let i = 0;
+    SU_ORDER.forEach(k => { const t = tiles[k], s = next[k], was = t.dataset.on === '1'; if (t._a) { t._a.cancel(); t._a = null; }
+      if (s) { t.hidden = false; t.dataset.on = '1'; t.dataset.x = s.x; t.dataset.y = s.y; t.style.transform = tr(s);
+        if (go && !was) t._a = anim(t, [{ transform:from(s), opacity:0 }, { transform:tr(s), opacity:1 }], { duration:mode === 'enter' ? 420 : 520, delay:mode === 'enter' ? i++ * 30 : 0, easing:EASE, fill:'backwards' });
+        else if (go && was && old[k] && (old[k].x !== s.x || old[k].y !== s.y)) t._a = anim(t, [{ transform:tr(old[k]) }, { transform:tr(s) }], { duration:300, easing:'ease' }); }
+      else if (was) { t.dataset.on = '0'; const a = go ? anim(t, [{ transform:tr(old[k]), opacity:1 }, { transform:(q => 'translate(' + (old[k].x + q[0]) + 'px,' + (old[k].y + q[1]) + 'px) rotate(' + q[2] + 'deg) scale(.6)')(pick()), opacity:0 }], { duration:360, easing:'cubic-bezier(.5,0,.9,.4)', fill:'forwards' }) : null;
+        if (a) { t._a = a; a.onfinish = () => { t.hidden = true; t._a = null; a.cancel(); }; } else t.hidden = true; } });
+    P.last = next; P.railSet(mods, go && mode !== 'enter');
+  };
+  P.railSet = (mods, go) => { let y = 0; SU_RAIL.forEach(([k]) => { const t = ric[k], on = k !== 'invest' || mods.invest !== false, was = t.dataset.on === '1', oy = +t.dataset.y, ty = v => 'translateY(' + v + 'px)'; if (t._a) { t._a.cancel(); t._a = null; }
+    if (on) { t.hidden = false; t.dataset.on = '1'; t.dataset.y = y; t.style.transform = ty(y);
+      if (go && !was) t._a = anim(t, [{ transform:ty(y) + ' scale(.5)', opacity:0 }, { transform:ty(y), opacity:1 }], { duration:420, easing:EASE });
+      else if (go && was && oy !== y) t._a = anim(t, [{ transform:ty(oy) }, { transform:ty(y) }], { duration:300, easing:'ease' }); y += 40; }
+    else if (was) { t.dataset.on = '0'; const a = go ? anim(t, [{ transform:ty(oy), opacity:1 }, { transform:ty(oy) + ' scale(.5)', opacity:0 }], { duration:260, fill:'forwards' }) : null; if (a) { t._a = a; a.onfinish = () => { t.hidden = true; t._a = null; a.cancel(); }; } else t.hidden = true; } }); };
+  P.hello = n => { hi.textContent = suGreeting(n); };
+  P.cats = (flags, go) => { const ids2 = ids; dn.classList.toggle('tx', !!go && mo()); const sl = suDonut(ids2, flags); sl.forEach(x => { const c = dn.querySelector('[data-id="' + x.id + '"]'); if (c) { c.style.strokeDasharray = x.len.toFixed(2) + ' 100'; c.style.strokeDashoffset = (-x.off).toFixed(2); } }); dn.querySelector('text').textContent = sl.filter(x => x.len > 0).length || ''; return sl; };
+  P.look = (accent, theme) => { const n = parseInt(accent.slice(1), 16); bd.style.setProperty('--ba', accent); bd.style.setProperty('--ba-soft', 'rgba(' + [n >> 16, (n >> 8) & 255, n & 255].join(',') + ',.22)'); bd.classList.toggle('lt', theme === 'light' || (theme !== 'dark' && !matchMedia('(prefers-color-scheme: dark)').matches)); };
+  P.fit = () => { const w = el.clientWidth, hh = el.clientHeight; if (w && hh) tilt.style.setProperty('--s', Math.min(1.6, Math.max(.5, Math.min(w * 1.1 / (SU_BW + 56), hh * .9 / SU_BH))).toFixed(3)); };
+  P.dock = () => { let i = 0; SU_ORDER.forEach(k => { const t = tiles[k]; if (t.dataset.on !== '1' || !t.animate) return; if (t._a) t._a.cancel(); const s = { x:+t.dataset.x, y:+t.dataset.y }, w = SU_WIDE[k] ? SU_BW : 144;
+    t._a = t.animate([{ transform:tr(s), opacity:1 }, { transform:'translate(' + (150 - w / 2) + 'px,' + (SU_BH - 10) + 'px) scale(.35)', opacity:0 }], { duration:300, delay:i++ * 12, easing:'cubic-bezier(.5,0,.8,.4)', fill:'forwards' }); }); };
+  return P;
 }
 function setupOpen(rerun) {
-  const old = $('setup'); if (old) old.remove();
-  Object.assign(su, { step:0, rerun:!!rerun, name:data.name, mods:Object.assign({}, data.modules), cats:Object.fromEntries(data.cats.map(c => [c.id, catOn(c)])), accent:data.accent, theme:data.theme || 'auto', keep:{ accent:data.accent, theme:data.theme } });
-  const root = h('div', { id:'setup', role:'dialog', 'aria-modal':'true', 'aria-label':'Set up MIZaneya' }), pv = setupPreview(), body = h('div', { class:'su-body' }), foot = h('div', { class:'su-foot' });
-  root.append(pv.el, body, foot); document.body.append(root); bubbleHide(true); sheetIn(root); pv.apply(su.mods, true); pv.tabs(su.mods, true);
-  const hello = () => { pv.hi.textContent = su.name ? 'Hi, ' + su.name : 'Hi there'; };
+  if (su.off) su.off(); const old = $('setup'); if (old) old.remove();
+  Object.assign(su, { step:0, rerun:!!rerun, busy:false, name:data.name, mods:Object.assign({}, data.modules), cats:Object.fromEntries(data.cats.map(c => [c.id, catOn(c)])), accent:data.accent, theme:data.theme || 'auto', keep:{ accent:data.accent, theme:data.theme } });
+  const root = h('div', { id:'setup', role:'dialog', 'aria-modal':'true', 'aria-label':'Set up MIZaneya' }), pv = setupPreview(), body = h('div', { class:'su-body' }), foot = h('div', { class:'su-foot' }), card = h('div', { class:'su-card' }, body, foot), amb = h('div', { class:'su-amb', 'aria-hidden':'true' });
+  const mot = motionOk(), timers = [], offs = [];
+  suGhosts().forEach(g => amb.append(h('i', { class:'gh', style:'left:' + g.l + '%;top:' + g.t + '%;width:' + g.w + 'px;height:' + g.h + 'px;--d:' + g.d + 's;--dl:' + g.dl + 's;--dx:' + g.dx + 'px;--dy:' + g.dy + 'px' })));
+  root.append(h('div', { class:'su-bg', 'aria-hidden':'true' }, h('div', { class:'su-beam' })), amb, pv.el, card);
+  if (mot) root.classList.add('mo');
+  document.body.append(root); bubbleHide(true); sheetIn(root); pv.look(su.accent, su.theme); pv.fit(); pv.cats(su.cats, false); pv.apply(su.mods, 'enter');
+  const on = (t, ev, fn) => { t.addEventListener(ev, fn); offs.push(() => t.removeEventListener(ev, fn)); };
+  on(window, 'resize', pv.fit);
+  if (mot) { // ambient: the light beam and the ghost tiles start after the board has assembled, pause when the page is hidden; a tiny parallax tilt (max 4deg) follows the pointer
+    timers.push(setTimeout(() => { if (root.isConnected) root.classList.add('fx'); }, 700));
+    on(document, 'visibilitychange', () => root.classList.toggle('paused', document.hidden));
+    let raf = 0, px = 0, py = 0; on(root, 'pointermove', e => { px = (e.clientX / innerWidth - .5) * 8; py = (e.clientY / innerHeight - .5) * 8; if (!raf) raf = requestAnimationFrame(() => { raf = 0; pv.tilt.style.setProperty('--rx', px.toFixed(2) + 'deg'); pv.tilt.style.setProperty('--ry', (-py).toFixed(2) + 'deg'); }); });
+  }
+  su.off = () => { timers.forEach(clearTimeout); offs.forEach(f => f()); su.off = null; };
+  const hello = () => pv.hello(su.name);
   const finish = commit => {
+    if (su.busy) return; su.busy = true;
     if (commit) { data.name = cleanName(su.name); data.modules = Object.assign({}, data.modules, su.mods, { expenses:true }); data.holidays.on = data.modules.holidays !== false; applyCatFlags(data, su.cats); data.accent = su.accent; data.theme = su.theme === 'auto' ? undefined : su.theme; }
     else { data.accent = su.keep.accent; data.theme = su.keep.theme; }
-    data.setupDone = true; save(); applyAccent(); navApply(); closeSheet(root); viewsRefresh(); baronFx('look'); const cur = tabNow(); if (cur === 'invest' && !mod('invest')) showTab('add');
+    data.setupDone = true; save(); applyAccent(); navApply(); viewsRefresh(); baronFx('look'); const cur = tabNow(); if (cur === 'invest' && !mod('invest')) showTab('add');
+    const done = () => { if (su.off) su.off(); closeSheet(root); if (commit && motionOk()) riseIn($(tabNow())); };
+    if (commit && motionOk()) { root.style.pointerEvents = 'none'; pv.dock(); setTimeout(done, 280); } else done(); // Start: the tiles fly together to the bottom, then the stage fades and the app rises in
     if (commit && !su.rerun) setTimeout(() => { if (!BA.bubble && !BA.tour && !data.mascot.quiet && location.hash !== '#test') tourOffer(); }, 700);
   };
+  let shown = -1;
   const draw = () => {
+    const fi = [...root.querySelectorAll('.su-body button')].indexOf(document.activeElement); // keep the keyboard place when the same step redraws
     body.replaceChildren(); foot.replaceChildren();
     if (su.step === 1) { // the look comes first (step 0), then the name
       const inp = h('input', { value:su.name, maxLength:24, placeholder:'Your name', 'aria-label':'Your name', autocomplete:'off', oninput: e => { su.name = cleanName(e.target.value); hello(); }, onkeydown: e => { if (e.key === 'Enter') { su.step = 2; draw(); } } });
-      body.append(h('h2', { class:'su-q', text:'What should we call you?' }), h('div', { class:'muted', style:'margin-bottom:12px', text:'Optional. Baron uses it to say hello. It stays on this phone.' }), inp);
+      body.append(h('h2', { class:'su-q', text:'What should we call you?' }), h('div', { class:'muted su-sub', style:'margin-bottom:12px', text:'Optional. Baron uses it to say hello. It stays on this phone.' }), inp);
     } else if (su.step === 2) {
-      body.append(h('h2', { class:'su-q', text:'What should it hold?' }), h('div', { class:'muted', style:'margin-bottom:10px', text:'Tap to switch parts on or off. Hidden parts keep their data and still count in your totals.' }));
+      body.append(h('h2', { class:'su-q', text:'What should it hold?' }), h('div', { class:'muted su-sub', style:'margin-bottom:10px', text:'Tap to switch parts on or off. Hidden parts keep their data and still count in your totals.' }));
       const grid = h('div', { class:'mgrid' });
       MODS.forEach(([k, label, ic, sub]) => { const always = k === 'expenses', on = always || su.mods[k] !== false;
-        grid.append(mchipEl(ic, label, sub, on, { always, onToggle:(nx, b) => { su.mods[k] = nx; b.setAttribute('aria-pressed', String(nx)); popEl(b); pv.apply(su.mods); pv.tabs(su.mods); } })); });
+        grid.append(mchipEl(ic, label, sub, on, { always, onToggle:(nx, b) => { su.mods[k] = nx; b.setAttribute('aria-pressed', String(nx)); popEl(b); pv.apply(su.mods); } })); });
       body.append(grid);
     } else if (su.step === 3) {
       const tmp ={ cats:data.cats.map(c => Object.assign({}, c, { active:su.cats[c.id] === false ? false : undefined })) }; // draft flags, so the guard works before anything is saved
-      body.append(h('h2', { class:'su-q', text:'Which categories do you spend on?' }), h('div', { class:'muted', style:'margin-bottom:10px', text:'Hidden ones keep their history. You can change this any time in Settings.' }),
-        catGrid(c => su.cats[c.id] !== false, (c, nx, b) => { const t = tmp.cats.find(k => k.id === c.id); const err = setCatActive({ cats:tmp.cats }, c.id, nx); if (err) return shakeNote(b, err); su.cats[c.id] = nx; b.setAttribute('aria-pressed', String(nx)); popEl(b); }));
+      body.append(h('h2', { class:'su-q', text:'Which categories do you spend on?' }), h('div', { class:'muted su-sub', style:'margin-bottom:10px', text:'Hidden ones keep their history. You can change this any time in Settings.' }),
+        catGrid(c => su.cats[c.id] !== false, (c, nx, b) => { const t = tmp.cats.find(k => k.id === c.id); const err = setCatActive({ cats:tmp.cats }, c.id, nx); if (err) return shakeNote(b, err); su.cats[c.id] = nx; b.setAttribute('aria-pressed', String(nx)); popEl(b); pv.cats(su.cats, true); }));
     } else {
       const sw = h('div', { class:'swatches' });
-      ACCENTS.forEach(c => sw.append(h('button', { class:'sw' + (c === su.accent ? ' sel' : ''), style:'background:' + c, 'aria-label':'Accent ' + c, onclick: () => { su.accent = c; data.accent = c; applyAccent(); draw(); } }, c === su.accent ? icon('check', 24) : null)));
-      const th = h('div', { class:'seg3' }); [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].forEach(([k, l]) => th.append(h('button', { class:'chip' + (su.theme === k ? ' sel' : ''), style:'min-height:48px;padding:0 8px;justify-content:center;font-size:15px;font-weight:700', text:l, onclick: () => { su.theme = k; data.theme = k === 'auto' ? undefined : k; applyAccent(); draw(); } })));
+      ACCENTS.forEach(c => sw.append(h('button', { class:'sw' + (c === su.accent ? ' sel' : ''), style:'background:' + c, 'aria-label':'Accent ' + c, onclick: () => { su.accent = c; data.accent = c; applyAccent(); pv.look(su.accent, su.theme); draw(); } }, c === su.accent ? icon('check', 24) : null)));
+      const th = h('div', { class:'seg3' }); [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].forEach(([k, l]) => th.append(h('button', { class:'chip' + (su.theme === k ? ' sel' : ''), style:'min-height:48px;padding:0 8px;justify-content:center;font-size:15px;font-weight:700', text:l, onclick: () => { su.theme = k; data.theme = k === 'auto' ? undefined : k; applyAccent(); pv.look(su.accent, su.theme); draw(); } })));
       body.append(h('h2', { class:'su-q', text:'Pick your look' }), sw, h('div', { style:'height:12px' }), th);
     }
+    const q = body.querySelector('.su-q'); q.tabIndex = -1; // focus: the first control, or the question on the name step (no keyboard pop-up)
+    if (su.step !== shown) { shown = su.step; const f = su.step === 1 ? q : body.querySelector('button:not(:disabled)'); if (f) f.focus({ preventScroll:true }); }
+    else if (fi >= 0) { const b = body.querySelectorAll('button')[fi]; if (b) b.focus({ preventScroll:true }); }
     const prog = h('div', { class:'su-prog', role:'progressbar', 'aria-valuemin':'0', 'aria-valuemax':String(SU_STEPS), 'aria-valuenow':String(su.step + 1) }); for (let i = 0; i < SU_STEPS; i++) prog.append(h('i', { class:i <= su.step ? 'on' : '' }));
     foot.append(prog, h('div', { class:'row', style:'margin:0' }, su.step > 0 ? h('button', { text:'Back', style:'min-height:48px;padding:0 18px', onclick: () => { su.step--; draw(); } }) : null,
       h('button', { class:'main grow', style:'min-height:48px', text:su.step === SU_STEPS - 1 ? 'Start' : 'Continue', onclick: () => { if (su.step === SU_STEPS - 1) finish(true); else { su.step++; draw(); } } })),
@@ -4329,6 +4417,20 @@ if (location.hash === '#test') {
     eq([tot0, bal0], [sum(hd.expenses), balanceOf(hd.accounts[0], hd)], 'hiding never changes totals or balances');
     const sd = mk11({ cats:defaults().cats }), sj = JS11(sd), want = { [c1]:false, [c2]:true }; applyCatFlags(sd, want); const sj2 = JS11(sd).replace(/,"active":false/g, ''); eq([catOn(sd.cats[0]), sj2.replace(/\s/g, '') === sj.replace(/\s/g, '')], [false, true], 'the setup step changes only the active flags');
     eq([!$('setup'), !$('confetti'), motionOk()], [true, true, false], 'category tiles trigger no sheet, burst or animation in the self-check');
+  }
+  { // Task 13: flying-tiles setup stage
+    const sl = suSlots(SU_ORDER), srt = o => Object.entries(o).sort((a, b) => a[1].y - b[1].y || a[1].x - b[1].x).map(e => e[0]);
+    eq([Object.keys(sl).length, sl.head.y, sl.month.y, sl.bills.x, sl.invest.x, sl.owed.y, sl.accts.y, srt(sl)], [9, 0, 42, 0, 156, 234, 418, SU_ORDER], 'slots: nine tiles, two columns, stable order, the wide accounts tile last');
+    const nb = suSlots(SU_ORDER.filter(k => k !== 'invest')); eq([srt(nb), nb.owed.x, nb.owed.y, nb.accts.y, suSlots(['month', 'cats']).cats.y], [SU_ORDER.filter(k => k !== 'invest'), 156, 142, 418, 100], 'removing a tile closes the gap and keeps the order');
+    eq(MODS.map(m => m[0]).filter(k => k !== 'expenses').every(k => SU_ORDER.includes(k)), true, 'every switchable module has a board tile');
+    const pm = setupPreview({ motion:true, dry:true }), pn = setupPreview({ motion:false }), md = { bills:false, invest:false };
+    eq(pm.keys(md), SU_ORDER.filter(k => k !== 'bills' && k !== 'invest'), 'module toggles map to the same tiles as before; expenses, month, categories and accounts are always on');
+    pm.apply({}, 'now'); pn.apply({}, 'now'); const n0 = pm.anims; pm.apply(md); pn.apply(md);
+    eq([JSON.stringify(pm.slots()) === JSON.stringify(pn.slots()), pm.anims > n0, pn.anims, Object.keys(pn.slots()).length, JSON.stringify(pn.slots()) === JSON.stringify(Object.fromEntries(Object.entries(suSlots(pn.keys(md))).map(([k, s]) => [k, { x:s.x, y:s.y }])))], [true, true, 0, 7, true], 'the motion-free path lands on the same slots and schedules no animation');
+    eq([suGreeting(''), suGreeting('Sara')], ['Hi there', 'Hi, Sara'], 'the board greets by name, live');
+    const ids = ['a', 'b', 'c'], d0 = suDonut(ids, {}), d1 = suDonut(ids, { b:false }); eq([d0.every(x => x.len > 0), d1[1].len, Math.round(d1.reduce((s, x) => s + x.len, 0) + 2.4)], [true, 0, 100], 'the donut slices follow the chosen categories');
+    const qv = data.mascot.quiet; data.mascot.quiet = true; eq([suGhosts().length, motionOk()], [0, false], 'no ambient ghosts without motion'); data.mascot.quiet = qv;
+    eq([!$('setup'), pm.anims >= 0], [true, true], 'the stage preview built in the self-check never reaches the page');
   }
   { // Task 12: cash out with profit or loss
     const T12 = today(), J12 = x => JSON.stringify(x), mkInv = (id, extra) => Object.assign({ id, name:'Fund ' + id, type:'Fund', acct:'a1', note:'', plan:[{ id:id + 'p1', date:addDays(T12, -40), amt:5000, paid:false }, { id:id + 'p2', date:addDays(T12, -10), amt:5000, paid:false }, { id:id + 'p3', date:addDays(T12, 5), amt:5000, paid:false }, { id:id + 'p4', date:addDays(T12, 35), amt:5000, paid:false }], rule:null, before:{ amt:0, asOf:'' }, instBefore:0, phases:[], lumps:[], phaseStart:'' }, extra || {});
