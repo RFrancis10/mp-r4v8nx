@@ -80,6 +80,14 @@ section { display:none; } section.on { display:block; } nav button[hidden] { dis
 .mchip .ck { position:absolute; top:10px; right:10px; width:24px; height:24px; border-radius:50%; border:2px solid var(--line); display:flex; align-items:center; justify-content:center; color:#fff; transition:background .2s, border-color .2s; }
 .mchip .ck svg { width:14px; height:14px; } .mchip .ck path { stroke-dasharray:24; stroke-dashoffset:24; transition:stroke-dashoffset .25s ease-out; }
 .mchip[aria-pressed="true"] .ck { background:var(--accent); border-color:var(--accent); } .mchip[aria-pressed="true"] .ck path { stroke-dashoffset:0; }
+.mwrap { position:relative; display:flex; } .mwrap .mchip { flex:1; min-width:0; } .mchip .mt small { overflow-wrap:anywhere; }
+.mpen { position:absolute; right:6px; bottom:6px; width:44px; height:44px; padding:0; border-radius:50%; background:transparent; color:var(--muted); display:flex; align-items:center; justify-content:center; }
+.mpen:active { background:var(--accent-soft); color:var(--accent); } .mwrap .mt { padding-right:30px; }
+.mchip.mnew { border:1.5px dashed var(--muted); background:transparent; justify-content:center; } .mchip.mnew:disabled { opacity:.5; }
+#chips { grid-template-columns:repeat(3,1fr); gap:8px; } .mchip.cp { min-height:70px; padding:8px 4px 6px; align-items:center; gap:4px; text-align:center; border-radius:16px; }
+.mchip.cp .mi { width:28px; height:28px; border-radius:10px; } .mchip.cp .mt { align-items:center; } .mchip.cp .mt b { font-size:12px; line-height:1.15; font-weight:700; }
+.mchip.cp .ck { top:5px; right:5px; width:18px; height:18px; border-width:1.5px; } .mchip.cp .ck svg { width:11px; height:11px; }
+.mchip:not([aria-pressed="true"]):not(.cp):not(.mnew):not(:disabled) .mt, .mchip:not([aria-pressed="true"]):not(.cp):not(.mnew):not(:disabled) .mi { opacity:.65; }
 #setup { position:fixed; inset:0; z-index:40; background:var(--bg); display:flex; flex-direction:column; }
 #setup.anim { animation:fadeIn .22s ease-out; } .su-body { flex:1; min-height:0; overflow-y:auto; padding:14px 16px 0; width:100%; max-width:520px; margin:0 auto; } .su-q { font-size:22px; font-weight:800; margin-bottom:6px; }
 .su-foot { width:100%; max-width:520px; margin:0 auto; padding:10px 16px calc(12px + env(safe-area-inset-bottom)); } .su-foot .row { gap:10px; }
@@ -384,6 +392,7 @@ function migrate(d) {
   if (!d.accounts.some(a => a.id === d.defaultAcct)) d.defaultAcct = d.accounts[0].id;
   [d.expenses, d.income, d.streams, d.bills, d.events, d.investments, d.contribs, d.owed].forEach(l => l.forEach(x => { if (!d.accounts.some(a => a.id === x.acct)) x.acct = d.defaultAcct; }));
   const cats = d.cats || [], other = (cats.find(c => c.name === 'Other') || cats[cats.length - 1] || {}).id;
+  cats.forEach(c => { if (c.active !== false || c.id === other) delete c.active; }); // hidden categories keep active:false; the catch-all is always on, so at least one is active
   d.bills.forEach(b => { b.varies = !!b.varies; b.amt = +b.amt || 0; if (!['weekly', 'yearly', 'once'].includes(b.freq)) b.freq = 'monthly';
     if (typeof b.due !== 'string') b.due = iso(new Date()); if (!b.day) b.day = parse(b.due).getDate(); if (!cats.some(c => c.id === b.cat)) b.cat = other; });
   d.events.forEach(e => { if (!['cost', 'income'].includes(e.kind)) e.kind = 'info'; e.amt = +e.amt || 0; e.done = !!e.done; e.time = e.time || ''; e.note = e.note || '';
@@ -977,7 +986,7 @@ const ICONS = {
   heart:'<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/><path d="M7 12h3l1.5-2.5 2 4 1.5-1.5H17"/>',
   sparkle:'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 17v4M17 19h4"/>',
   box:'<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>',
-  tag:'<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1"/>',
+  tag:'<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1"/>', pencil:'<path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/>',
   plus:'<path d="M12 5v14M5 12h14"/>', chart:'<path d="M5 20v-8M12 20V4M19 20v-11"/>',
   sliders:'<path d="M4 6h8M18 6h2M4 12h2M12 12h8M4 18h10M20 18h0"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
   check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>', x:'<path d="M6 6l12 12M18 6L6 18"/>', cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
@@ -1063,13 +1072,13 @@ function renderAdd() {
   const fb = $('feebox'); fb.replaceChildren(); fb.hidden = !data.fee.on;
   if (data.fee.on) fb.append(h('button', { class:'achip', 'aria-pressed':String(addFee), onclick: () => { addFee = !addFee; renderAdd(); } }, 'InstaPay fee'), h('span', { id:'feeline', class:'muted' })); else addFee = false;
   addFeeLine();
-  if (!data.cats.find(c => c.id === selCat)) selCat = null;
+  if (!data.cats.find(c => c.id === selCat && catOn(c))) selCat = null;
   if (!data.accounts.some(a => a.id === selAcct)) selAcct = data.defaultAcct;
   const ac = $('accts'); ac.replaceChildren(); ac.hidden = data.accounts.length < 2; // only shown when there is a choice
   data.accounts.forEach(a => ac.append(h('button', { class:'achip' + (a.id === selAcct ? ' sel' : ''), onclick: () => { selAcct = a.id; renderAdd(); } },
     h('span', { class:'adot', style:'background:' + acctColor(a) }), a.name)));
   const chips = $('chips'); chips.replaceChildren();
-  data.cats.forEach(c => chips.append(h('button', { class:'chip' + (c.id === selCat ? ' sel' : ''), onclick: () => { selCat = c.id; renderAdd(); } }, tile(c), h('div', { text:c.name }))));
+  activeCats(data).forEach(c => chips.append(mchipEl(CAT_ICON[c.id] || 'tag', c.name, '', c.id === selCat, { compact:true, onToggle: () => { selCat = c.id; renderAdd(); } })));
   $('dateLabel').textContent = chosenDate && chosenDate !== today() ? dayName(chosenDate) : 'Today';
   $('inboxcard').replaceChildren(...inboxCard());
   const r = $('recent'); r.replaceChildren();
@@ -1118,10 +1127,10 @@ function inboxRow(it) {
     h('button', { class:'imain', 'aria-expanded':String(open), onclick: () => { inboxUi.open = open ? null : it.id; renderInboxSheet(); } },
       h('div', { class:'itop' }, h('span', { class:'pill', text:it.src === 'calendar' ? 'Calendar' : KIND_LABEL[it.kind] }), h('span', { class:'ititle', text:title }), h('b', { text:it.amt > 0 ? fmt(it.amt) : it.kind === 'bill' ? 'Varies' : '' })),
       h('div', { class:'muted', text:dayName(it.date) + (it.end ? ' - ' + dayName(it.end) + ' (' + (daysBetween(it.date, it.end) + 1) + ' days)' : '') + (it.src === 'calendar' ? (it.time ? ' \u00b7 ' + it.time : ' \u00b7 All day') + (it.rep !== 'once' ? ' \u00b7 ' + EV_REPS[it.rep] : '') : ' \u00b7 ' + acctOf(it.acct).name) + (it.kind === 'bill' ? ' \u00b7 ' + FREQS[it.freq] : '') + (it.fee > 0 ? ' \u00b7 incl. ' + moneyX(it.fee) + ' fee' : '') }),
-      it.flags.length ? h('div', { class:'iflags' }, ...it.flags.map(f => h('span', { class:'iflag', text:f }))) : null));
+      it.flags.length || (it.cat && data.cats.some(k => k.id === it.cat && !catOn(k))) ? h('div', { class:'iflags' }, ...it.flags.map(f => h('span', { class:'iflag', text:f })), it.cat && data.cats.some(k => k.id === it.cat && !catOn(k)) ? h('span', { class:'iflag', text:'category hidden' }) : null) : null));
   if (!open) return row;
   const edit = h('div', { class:'iedit' });
-  if (showCat) { const cs = h('select', { 'aria-label':'Category', onchange: e => { it.cat = e.target.value; it.flags = it.flags.filter(f => f !== FLAG_CAT); renderInboxSheet(); } }); data.cats.forEach(k => cs.append(h('option', { value:k.id, text:k.name, selected:k.id === it.cat }))); edit.append(cs); }
+  if (showCat) { const cs = h('select', { 'aria-label':'Category', onchange: e => { it.cat = e.target.value; it.flags = it.flags.filter(f => f !== FLAG_CAT); renderInboxSheet(); } }); activeCats(data, it.cat).forEach(k => cs.append(h('option', { value:k.id, text:k.name + (catOn(k) ? '' : ' (hidden)'), selected:k.id === it.cat }))); edit.append(cs); }
   if (it.src !== 'calendar') edit.append(acctSelect(it.acct, v => { it.acct = v; it.flags = it.flags.filter(f => f !== FLAG_ACCT); renderInboxSheet(); }));
   else edit.append(h('div', { class:'muted', text:'Calendar events have no category or account.' }));
   return h('div', {}, row, edit);
@@ -1311,7 +1320,7 @@ function txOpen(kind, id) {
   const isT = kind === 'tr', hadFee = x.fee > 0, base = isT ? x.amt : (hadFee ? r2(x.amt - x.fee) : x.amt), showFee = data.fee.on || hadFee; let withFee = hadFee;
   const amt = h('input', { inputMode:'decimal', value:String(base), 'aria-label':'Amount', onkeydown: e => { if (e.key === 'Enter') doSave(); } }), date = h('input', { type:'date', value:x.date, 'aria-label':'Date' });
   const from = acctSelect(isT ? x.from : x.acct, () => line()), to = isT ? acctSelect(x.to, () => line()) : null;
-  const cat = isT ? null : h('select', { 'aria-label':'Category' }, ...data.cats.map(c => h('option', { value:c.id, text:c.name, selected:c.id === x.cat }))), note = isT ? null : h('input', { value:x.note || '', 'aria-label':'Note' });
+  const cat = isT ? null : h('select', { 'aria-label':'Category' }, ...activeCats(data, x.cat).map(c => h('option', { value:c.id, text:c.name + (catOn(c) ? '' : ' (hidden)'), selected:c.id === x.cat }))), note = isT ? null : h('input', { value:x.note || '', 'aria-label':'Note' });
   const fl = h('span', { class:'muted' });
   const line = () => { const a = parseFloat(amt.value.replace(',', '.')); if (!withFee) { fl.textContent = 'Adds ' + feeTxtRule(); return; } if (!(a > 0)) { fl.textContent = 'Type an amount to see the fee'; return; }
     const f = keepFee(a, base, x.fee, data); fl.textContent = isT ? moneyX(a) + ' + ' + moneyX(f) + ' fee: ' + moneyX(r2(a + f)) + ' leaves ' + acctOf(from.value).name + ', ' + moneyX(a) + ' arrives in ' + acctOf(to.value).name : moneyX(a) + ' + ' + moneyX(f) + ' fee = ' + moneyX(r2(a + f)); };
@@ -1590,17 +1599,7 @@ function renderSettings() {
   s.append(shortcutsCard());
 
   // categories (deleting one that has expenses is blocked)
-  const cc = h('div', { class:'card' }, secTitle('Categories and budgets', 'tag'), h('div', { class:'muted', style:'margin:-4px 0 12px', text:'Name and optional monthly budget (EGP).' }));
-  data.cats.forEach(c => cc.append(h('div', { style:'display:grid;grid-template-columns:40px 1fr 44px;gap:6px 8px;align-items:center;margin-bottom:14px' }, tile(c),
-    h('input', { value:c.name, 'aria-label':'Category name', onchange: e => { c.name = e.target.value.trim() || c.name; save(); } }),
-    h('button', { class:'icon-btn danger', title:'Delete', 'aria-label':'Delete category', onclick: () => {
-      if (data.expenses.some(x => x.cat === c.id)) { msg = 'Cannot delete "' + c.name + '": it has expenses.'; }
-      else { data.cats = data.cats.filter(k => k.id !== c.id); msg = ''; save(); }
-      renderSettings(); } }, icon('trash', 18)),
-    h('input', { inputMode:'decimal', placeholder:'Budget (optional)', 'aria-label':'Monthly budget', value:c.budget || '', style:'grid-column:2', onchange: e => { c.budget = num(e.target.value); save(); } }))));
-  if (msg) cc.append(h('div', { class:'neg', style:'margin:4px 0 8px;font-weight:600', text:msg }));
-  cc.append(h('button', { class:'link', onclick: () => { data.cats.push({ id:uid(), name:'New category', emoji:'', budget:0 }); save(); renderSettings(); } }, icon('plus', 18), 'Add category'));
-  s.append(cc);
+  s.append(catsCard());
 
   // accounts (deleting one that is in use is blocked)
   const ac = h('div', { class:'card' }, secTitle('Accounts', 'bank'), h('div', { class:'muted', style:'margin:-4px 0 12px', text:'Bank accounts, cash and cards. Expenses and income belong to an account.' }));
@@ -1929,7 +1928,7 @@ function waitingCard(s) { // Month tab: only when something is still open
 function planForm(f) {
   const set = k => e => { f[k] = e.target.value; };
   const seg = (v, label) => h('button', { class:v === f.type ? 'sel' : '', text:label, onclick: () => { f.type = v; if (v === 'bill' && f.freq === 'once' && !f.id) f.freq = 'monthly'; renderPlan(); } });
-  const catSel = h('select', { 'aria-label':'Category', onchange: set('cat') }); data.cats.forEach(c => catSel.append(h('option', { value:c.id, text:c.name, selected:c.id === f.cat })));
+  const catSel = h('select', { 'aria-label':'Category', onchange: set('cat') }); activeCats(data, f.cat).forEach(c => catSel.append(h('option', { value:c.id, text:c.name + (catOn(c) ? '' : ' (hidden)'), selected:c.id === f.cat })));
   const card = h('div', { class:'card tint', id:'planForm' }, secTitle(f.id ? 'Edit' : 'Check and save', 'check'),
     f.id ? null : h('div', { class:'seg' }, seg('bill', 'Bill'), seg('event', 'Event')),
     h('div', { class:'pf-l', text:'Name' }), h('input', { value:f.name, placeholder:'Name', oninput:set('name') }),
@@ -3063,20 +3062,64 @@ function setModule(k, on) { // hides or shows screens only; every record stays a
   if (k === 'invest') { const b = document.querySelector('nav button[data-tab="invest"]'); if (b) toggleAnim(b, !!on); if (!on && tabNow() === 'invest') showTab('add'); }
   viewsRefresh();
 }
+function mchipEl(ic, label, sub, on, o) { // the shared tile: icon, title, subtitle and a round check badge. o: always, compact, onToggle(nextOn, button)
+  const b = h('button', { class:'mchip' + (o.compact ? ' cp' : ''), 'aria-pressed':String(on), disabled:!!o.always, 'aria-label':label + (o.always ? ', always on' : ''), onclick: () => o.onToggle(b.getAttribute('aria-pressed') !== 'true', b) },
+    h('span', { class:'mi' }, icon(ic, o.compact ? 18 : 20)), h('span', { class:'mt' }, h('b', { text:label }), sub ? h('small', { text:sub }) : null), h('span', { class:'ck' }));
+  b.querySelector('.ck').innerHTML = CHECK_SVG; return b;
+}
+const catOn = c => c.active !== false;
+const activeCats = (d, keep) => d.cats.filter(c => catOn(c) || c.id === keep); // what a picker offers: active ones, plus the one already in use
+function setCatActive(d, id, on) { // '' when done, else the reason it was refused. The catch-all and the last active category cannot be hidden
+  const c = d.cats.find(k => k.id === id); if (!c) return 'Unknown category'; if (id === otherCatId(d)) return on ? '' : 'Always on';
+  if (!on && !d.cats.some(k => catOn(k) && k.id !== id)) return 'Keep at least one';
+  if (on) delete c.active; else c.active = false; return '';
+}
+function catGrid(isOn, onToggle, onEdit) { // Settings and setup: one tile per category, with this month's spend; Other is always on
+  const grid = h('div', { class:'mgrid' }), oid = otherCatId(data), exp = inPeriod(data.expenses, periodFor(today(), data.startDay));
+  data.cats.forEach(c => { const sp = sum(exp.filter(x => x.cat === c.id)), always = c.id === oid;
+    const sub = always ? 'Always on' : (sp > 0 ? fmt(sp) + ' this month' : 'No spending yet') + (c.budget > 0 ? (sp > 0 ? ' of ' : ' \u00b7 budget ') + fmt(c.budget) : '');
+    const b = mchipEl(CAT_ICON[c.id] || 'tag', c.name, sub, always || isOn(c), { always, onToggle:(nx, btn) => onToggle(c, nx, btn) });
+    grid.append(onEdit ? h('div', { class:'mwrap' }, b, h('button', { class:'mpen', 'aria-label':'Edit ' + c.name, onclick: () => onEdit(c) }, icon('pencil', 16))) : b); });
+  return grid;
+}
+function shakeNote(btn, msg) { if (motionOk() && btn && btn.animate) btn.animate([{ transform:'translateX(0)' }, { transform:'translateX(-6px)' }, { transform:'translateX(6px)' }, { transform:'translateX(-3px)' }, { transform:'none' }], { duration:260 }); toast(msg); }
+let catEditId = null, catMsg = '';
+function catEditPanel(c) { // rename, monthly budget, delete (only when it has no expenses). Keeps what the old list offered
+  const num = v => { const n = parseFloat(String(v).replace(',', '.')); return n >= 0 ? n : 0; };
+  const p = h('div', { class:'card flat', id:'catEdit', style:'margin-top:12px' }, h('div', { class:'sheet-h', style:'font-size:17px', text:'Edit ' + c.name }),
+    h('div', { class:'pf-l', text:'Name' }), h('input', { value:c.name, maxLength:20, 'aria-label':'Category name', onchange: e => { const v = cleanName(e.target.value).slice(0, 20); c.name = v || c.name; e.target.value = c.name; save(); renderSettings(); } }),
+    h('div', { class:'pf-l', text:'Monthly budget (EGP, optional)' }), h('input', { inputMode:'decimal', placeholder:'Budget (optional)', 'aria-label':'Monthly budget', value:c.budget || '', onchange: e => { c.budget = num(e.target.value); save(); renderSettings(); } }),
+    h('div', { class:'row', style:'margin:12px 0 0' }, h('button', { class:'grow', text:'Done', onclick: () => { catEditId = null; renderSettings(); } }),
+      h('button', { class:'icon-btn danger', 'aria-label':'Delete category', title:'Delete', onclick: () => {
+        if (c.id === otherCatId(data)) catMsg = '"' + c.name + '" is the catch-all and cannot be deleted.';
+        else if (data.expenses.some(x => x.cat === c.id)) catMsg = 'Cannot delete "' + c.name + '": it has expenses.';
+        else { data.cats = data.cats.filter(k => k.id !== c.id); catMsg = ''; catEditId = null; save(); } renderSettings(); } }, icon('trash', 18))));
+  return p;
+}
+function catsCard() {
+  const card = h('div', { class:'card' }, secTitle('Categories and budgets', 'tag', data.cats.filter(catOn).length + ' of ' + data.cats.length + ' on'), h('div', { class:'muted', style:'margin:-4px 0 12px', text:'Tap to show or hide a category when you add expenses. Hidden ones keep their history and totals.' }));
+  const grid = catGrid(catOn, (c, nx, btn) => { const err = setCatActive(data, c.id, nx); if (err) return shakeNote(btn, err); btn.setAttribute('aria-pressed', String(nx)); popEl(btn); save(); viewsRefresh(); }, c => { catEditId = catEditId === c.id ? null : c.id; renderSettings(); });
+  grid.append(h('button', { class:'mchip mnew', disabled:data.cats.length >= 12, 'aria-label':'New category', onclick: () => { if (data.cats.length >= 12) return; const n = { id:uid(), name:'New category', emoji:'', budget:0 }; data.cats.push(n); catEditId = n.id; save(); renderSettings(); } },
+    h('span', { class:'mi' }, icon('plus', 20)), h('span', { class:'mt' }, h('b', { text:'New category' }), h('small', { text:data.cats.length >= 12 ? 'Up to 12' : 'Name and budget' }))));
+  card.append(grid); if (catMsg) card.append(h('div', { class:'neg', style:'margin:8px 0 0;font-weight:600', text:catMsg })); catMsg = '';
+  const ec = catEditId && data.cats.find(k => k.id === catEditId); if (ec) card.append(catEditPanel(ec)); else catEditId = null;
+  return card;
+}
 function modulesCard() {
   const card = h('div', { class:'card' }, secTitle('What MIZaneya holds', 'sliders'));
   const grid = h('div', { class:'mgrid' });
   MODS.forEach(([k, label, ic, sub]) => { const always = k === 'expenses', on = always || data.modules[k] !== false;
-    grid.append(h('button', { class:'mchip', 'aria-pressed':String(on), disabled:always, 'aria-label':label + (always ? ', always on' : ''), onclick: e => { const b = e.currentTarget, nx = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(nx)); setModule(k, nx); popEl(b); } },
-      h('span', { class:'mi' }, icon(ic, 20)), h('span', { class:'mt' }, h('b', { text:label }), h('small', { text:sub })), h('span', { class:'ck', html:'' }))); });
-  grid.querySelectorAll('.ck').forEach(c => { c.innerHTML = CHECK_SVG; });
+    grid.append(mchipEl(ic, label, sub, on, { always, onToggle:(nx, b) => { b.setAttribute('aria-pressed', String(nx)); setModule(k, nx); popEl(b); } })); });
   card.append(grid, h('div', { class:'muted', style:'margin-top:10px', text:'Hidden parts keep their data and still count in your totals.' }));
   card.append(h('div', { class:'pf-l', text:'Your name (optional)' }), h('input', { value:data.name, maxLength:24, placeholder:'What should we call you?', 'aria-label':'Your name', onchange: e => { data.name = cleanName(e.target.value); e.target.value = data.name; save(); } }),
     h('button', { style:'margin-top:12px;width:100%', text:'Run setup again', onclick: () => setupOpen(true) }));
   return card;
 }
 const cleanName = v => String(v || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 24);
-const su = { step:0, name:'', mods:{}, accent:'', theme:'', rerun:false, keep:null }, SU_STEPS = 3;
+const su = { step:0, name:'', mods:{}, cats:{}, accent:'', theme:'', rerun:false, keep:null }, SU_STEPS = 4;
+function applyCatFlags(d, want) { // only the active flags change; the last active one and the catch-all stay on
+  d.cats.forEach(c => { if (want[c.id] === false) setCatActive(d, c.id, false); else if (want[c.id] === true) setCatActive(d, c.id, true); });
+}
 function setupPreview() { // a small tilted dashboard made of mini cards. Toggling a chip flies its card in or out
   const el = h('div', { class:'pv', 'aria-hidden':'true' }), tilt = h('div', { class:'pv3' }), hi = h('div', { class:'pv-hi' }), grid = h('div', { class:'pv-grid' }), bar = h('div', { class:'pv-nav' });
   const card = (k, cls, html) => { const c = h('div', { class:'pc ' + cls, 'data-m':k }); c.innerHTML = html; return c; };
@@ -3096,12 +3139,12 @@ function setupPreview() { // a small tilted dashboard made of mini cards. Toggli
 }
 function setupOpen(rerun) {
   const old = $('setup'); if (old) old.remove();
-  Object.assign(su, { step:0, rerun:!!rerun, name:data.name, mods:Object.assign({}, data.modules), accent:data.accent, theme:data.theme || 'auto', keep:{ accent:data.accent, theme:data.theme } });
+  Object.assign(su, { step:0, rerun:!!rerun, name:data.name, mods:Object.assign({}, data.modules), cats:Object.fromEntries(data.cats.map(c => [c.id, catOn(c)])), accent:data.accent, theme:data.theme || 'auto', keep:{ accent:data.accent, theme:data.theme } });
   const root = h('div', { id:'setup', role:'dialog', 'aria-modal':'true', 'aria-label':'Set up MIZaneya' }), pv = setupPreview(), body = h('div', { class:'su-body' }), foot = h('div', { class:'su-foot' });
   root.append(pv.el, body, foot); document.body.append(root); bubbleHide(true); sheetIn(root); pv.apply(su.mods, true); pv.tabs(su.mods, true);
   const hello = () => { pv.hi.textContent = su.name ? 'Hi, ' + su.name : 'Hi there'; };
   const finish = commit => {
-    if (commit) { data.name = cleanName(su.name); data.modules = Object.assign({}, data.modules, su.mods, { expenses:true }); data.holidays.on = data.modules.holidays !== false; data.accent = su.accent; data.theme = su.theme === 'auto' ? undefined : su.theme; }
+    if (commit) { data.name = cleanName(su.name); data.modules = Object.assign({}, data.modules, su.mods, { expenses:true }); data.holidays.on = data.modules.holidays !== false; applyCatFlags(data, su.cats); data.accent = su.accent; data.theme = su.theme === 'auto' ? undefined : su.theme; }
     else { data.accent = su.keep.accent; data.theme = su.keep.theme; }
     data.setupDone = true; save(); applyAccent(); navApply(); closeSheet(root); viewsRefresh(); const cur = tabNow(); if (cur === 'invest' && !mod('invest')) showTab('add');
     if (commit && !su.rerun) setTimeout(() => { if (!BA.bubble && !BA.tour && !data.mascot.quiet && location.hash !== '#test') tourOffer(); }, 700);
@@ -3115,9 +3158,12 @@ function setupOpen(rerun) {
       body.append(h('h2', { class:'su-q', text:'What should it hold?' }), h('div', { class:'muted', style:'margin-bottom:10px', text:'Tap to switch parts on or off. Hidden parts keep their data and still count in your totals.' }));
       const grid = h('div', { class:'mgrid' });
       MODS.forEach(([k, label, ic, sub]) => { const always = k === 'expenses', on = always || su.mods[k] !== false;
-        const b = h('button', { class:'mchip', 'aria-pressed':String(on), disabled:always, onclick: () => { const nx = b.getAttribute('aria-pressed') !== 'true'; su.mods[k] = nx; b.setAttribute('aria-pressed', String(nx)); popEl(b); pv.apply(su.mods); pv.tabs(su.mods); } },
-          h('span', { class:'mi' }, icon(ic, 20)), h('span', { class:'mt' }, h('b', { text:label }), h('small', { text:sub })), h('span', { class:'ck' })); b.querySelector('.ck').innerHTML = CHECK_SVG; grid.append(b); });
+        grid.append(mchipEl(ic, label, sub, on, { always, onToggle:(nx, b) => { su.mods[k] = nx; b.setAttribute('aria-pressed', String(nx)); popEl(b); pv.apply(su.mods); pv.tabs(su.mods); } })); });
       body.append(grid);
+    } else if (su.step === 2) {
+      const tmp = { cats:data.cats.map(c => Object.assign({}, c, { active:su.cats[c.id] === false ? false : undefined })) }; // draft flags, so the guard works before anything is saved
+      body.append(h('h2', { class:'su-q', text:'Which categories do you spend on?' }), h('div', { class:'muted', style:'margin-bottom:10px', text:'Hidden ones keep their history. You can change this any time in Settings.' }),
+        catGrid(c => su.cats[c.id] !== false, (c, nx, b) => { const t = tmp.cats.find(k => k.id === c.id); const err = setCatActive({ cats:tmp.cats }, c.id, nx); if (err) return shakeNote(b, err); su.cats[c.id] = nx; b.setAttribute('aria-pressed', String(nx)); popEl(b); }));
     } else {
       const sw = h('div', { class:'swatches' });
       ACCENTS.forEach(c => sw.append(h('button', { class:'sw' + (c === su.accent ? ' sel' : ''), style:'background:' + c, 'aria-label':'Accent ' + c, onclick: () => { su.accent = c; data.accent = c; applyAccent(); draw(); } }, c === su.accent ? icon('check', 24) : null)));
@@ -3736,6 +3782,29 @@ if (location.hash === '#test') {
     eq([migrate(JSON.parse(JS10(ma))).milestones.done, migrate({ milestones:{ done:['nope', 'streak7', 'streak7'], queued:['streak7', 'bad'] } }).milestones], [['first_expense'], { done:['streak7'], queued:[], lastMonth:'' }], 'milestone lists survive a backup round trip and are cleaned');
     const baronTxt = Object.values(MS_LINES).join(' | '); eq(/broke|poor|debt|\bowe[ds]?\b|overdue|\blate\b|behind|negative|bankrupt|loser|lazy/i.test(baronTxt), false, 'milestone lines pass the banned-words scan');
     eq([typeof setupOpen, !$('setup'), !$('confetti')], ['function', true, true], 'no setup sheet and no confetti are triggered by the self-check');
+  }
+  { // Task 11: category tiles, hidden categories
+    const JS11 = x => JSON.stringify(x), mk11 = o => migrate(Object.assign({ startDay:1, accent:'#0f9d8a', cats:defaults().cats, expenses:[], income:[], streams:[] }, o || {}));
+    const c0 = mk11(); eq([c0.cats.some(c => 'active' in c), activeCats(c0).length], [false, 8], 'old data: every category is active and carries no flag');
+    const oid = otherCatId(c0), c1 = c0.cats[0].id, c2 = c0.cats[1].id;
+    eq([setCatActive(c0, c1, false), catOn(c0.cats[0]), activeCats(c0).length, activeCats(c0, c1).length], ['', false, 7, 8], 'hiding removes it from pickers, but the one in use can still be offered');
+    eq([setCatActive(c0, oid, false), catOn(c0.cats.find(c => c.id === oid))], ['Always on', true], 'Other cannot be hidden');
+    c0.cats.forEach(c => { if (c.id !== oid) setCatActive(c0, c.id, false); }); eq([activeCats(c0).map(c => c.id), setCatActive(c0, oid, false)], [[oid], 'Always on'], 'with everything else hidden, one category (Other) is still active');
+    const mj = mk11({ cats:defaults().cats.map((c, i) => i === 0 || i === 7 ? Object.assign({}, c, { active:false }) : c) }); eq([catOn(mj.cats[0]), catOn(mj.cats[7])], [false, true], 'migration keeps a hidden flag but forces Other on');
+    eq([JS11(migrate(JSON.parse(JS11(mj)))), 'x'], [JS11(mj), 'x'], 'category flags survive a backup round trip and migration is idempotent');
+    const g2 = mk11({ cats:[{ id:'x', name:'Solo', budget:0 }, { id:'y', name:'Misc', budget:0 }] }); eq([setCatActive(g2, 'x', false), setCatActive(g2, 'y', false), activeCats(g2).map(c => c.id)], ['', 'Always on', ['y']], 'the last active category cannot be switched off');
+    // history stays correct
+    const hd = od({ expenses:[{ id:'q1', amt:300, cat:c1, acct:'a1', date:iso(new Date()), note:'' }], cats:defaults().cats.map((c, i) => i === 0 ? Object.assign({}, c, { active:false, budget:500 }) : c) });
+    const tot0 = sum(hd.expenses), bal0 = balanceOf(hd.accounts[0], hd), sv11 = data;
+    try { data = hd; renderMonth(); const mt = $('month').textContent; eq([/EGP 300/.test(mt), mt.includes(hd.cats[0].name)], [true, true], 'a hidden category still shows in Month totals, donut and budgets');
+      renderAdd(); const labels = [...$('chips').querySelectorAll('button')].map(b => b.getAttribute('aria-label')); eq([labels.length, labels.includes(hd.cats[0].name), $('chips').querySelectorAll('.cp').length], [7, false, 7], 'the Add picker lists active categories only, as compact tiles');
+      txOpen('exp', 'q1'); const so = $('txsheet'), opts = [...so.querySelectorAll('select[aria-label="Category"] option')].map(o => o.textContent); eq([opts.length, opts.some(t => /\(hidden\)/.test(t)), so.querySelector('select[aria-label="Category"]').value], [8, true, c1], 'the edit sheet keeps the expense\'s hidden category, marked hidden'); txClose();
+      renderSettings(); const tiles = $('settings').querySelectorAll('#settings .mwrap .mchip'), nw = $('settings').querySelector('.mnew'); eq([tiles.length, !!nw, nw.disabled, tiles[0].getAttribute('aria-pressed'), tiles[7].disabled, /Always on/.test(tiles[7].textContent), /EGP 300 this month of EGP 500/.test(tiles[0].textContent)], [8, true, false, 'false', true, true, true], 'Settings shows one tile per category, a dashed new tile, Other always on, spend and budget in the subtitle');
+      data.cats.push(...Array.from({ length:4 }, (_, i) => ({ id:'n' + i, name:'N' + i, budget:0 }))); renderSettings(); eq($('settings').querySelector('.mnew').disabled, true, 'at 12 categories the new tile is disabled');
+    } finally { data = sv11; renderAdd(); renderSettings(); }
+    eq([tot0, bal0], [sum(hd.expenses), balanceOf(hd.accounts[0], hd)], 'hiding never changes totals or balances');
+    const sd = mk11({ cats:defaults().cats }), sj = JS11(sd), want = { [c1]:false, [c2]:true }; applyCatFlags(sd, want); const sj2 = JS11(sd).replace(/,"active":false/g, ''); eq([catOn(sd.cats[0]), sj2.replace(/\s/g, '') === sj.replace(/\s/g, '')], [false, true], 'the setup step changes only the active flags');
+    eq([!$('setup'), !$('confetti'), motionOk()], [true, true, false], 'category tiles trigger no sheet, burst or animation in the self-check');
   }
   console.log('self-check finished (no assertion errors above = pass)');
 }
