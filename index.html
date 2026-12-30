@@ -113,11 +113,11 @@ section { display:none; } section.on { display:block; } nav button[hidden] { dis
 @media (max-height:700px) and (max-width:699px) { .pv { flex-basis:40%; } .su-sub { display:none; } .su-q { font-size:20px; } }
 @media (min-width:700px) { #setup { flex-direction:row; } .su-card { order:-1; flex:0 0 min(440px, 42vw); margin:24px 0 24px 24px; border-radius:26px; border:1px solid rgba(255,255,255,.12); } .pv { flex:1; } }
 .su-foot .link { display:flex; align-items:center; justify-content:center; margin:6px auto 0; }
-.pv3 { position:absolute; left:50%; top:calc(50% + env(safe-area-inset-top) / 2); width:356px; height:470px; margin:-235px 0 0 -178px; transform:scale(var(--s, .9)) rotateX(calc(14deg + var(--ry, 0deg))) rotateY(calc(-20deg + var(--rx, 0deg))) rotateZ(3deg); transition:transform .25s ease-out; }
+.pv3 { position:absolute; left:50%; top:calc(50% + env(safe-area-inset-top) / 2); width:356px; height:562px; margin:-281px 0 0 -178px; transform:scale(var(--s, .9)) rotateX(calc(14deg + var(--ry, 0deg))) rotateY(calc(-20deg + var(--rx, 0deg))) rotateZ(3deg); transition:transform .25s ease-out; }
 .bd { position:absolute; inset:0; --ba:#0f9d8a; --ba-soft:rgba(15,157,138,.22); --tb:#15221f; --tb2:#21352f; --tt:#e8f1ef; --tm:#8ea6a1; --tbd:rgba(255,255,255,.10); --tsh:0 14px 26px -10px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.07); }
 .bd.lt { --tb:#ffffff; --tb2:#e6efed; --tt:#0e1e1c; --tm:#58706c; --tbd:rgba(14,40,36,.08); --tsh:0 14px 28px -10px rgba(0,0,0,.5), inset 0 1px 0 #fff; }
 #setup.mo .bd { transition:--ba .4s ease, --ba-soft .4s ease; } #setup.mo .tl, #setup.mo .bd-rail { transition:background-color .35s, color .35s, border-color .35s; }
-.bd-main { position:absolute; left:56px; top:0; width:300px; height:470px; } .bd-rail { position:absolute; left:0; top:0; width:44px; height:470px; border-radius:16px; background:var(--tb); border:1px solid var(--tbd); box-shadow:var(--tsh); }
+.bd-main { position:absolute; left:56px; top:0; width:300px; height:562px; } .bd-rail { position:absolute; left:0; top:0; width:44px; height:562px; border-radius:16px; background:var(--tb); border:1px solid var(--tbd); box-shadow:var(--tsh); }
 .rn { position:absolute; left:5px; top:12px; width:32px; height:32px; border-radius:10px; display:flex; align-items:center; justify-content:center; color:var(--tm); } .rn.on { color:var(--ba); background:var(--ba-soft); } #setup .rn[hidden] { display:none; }
 .tl { position:absolute; left:0; top:0; box-sizing:border-box; padding:9px 10px; border-radius:14px; background:var(--tb); color:var(--tt); border:1px solid var(--tbd); box-shadow:var(--tsh); overflow:hidden; font-size:10px; line-height:1.2; }
 #setup .tl[hidden] { display:none; } .tl.ex::after { content:'example'; position:absolute; right:7px; top:6px; font-size:6.5px; font-weight:700; letter-spacing:.3px; color:var(--tm); opacity:.75; border:1px solid var(--tbd); border-radius:99px; padding:1px 4px; }
@@ -362,6 +362,17 @@ details.card ol { padding-left:20px; margin:8px 0; } details.card li { margin-bo
 button.danger.armed { background:var(--bad); color:#fff; }
 #inboxsheet { position:fixed; inset:0; z-index:8; background:rgba(5,12,11,.55); overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch; padding:calc(12px + env(safe-area-inset-top)) 12px 0; }
 #inboxsheet .sheet { max-width:520px; margin:0 auto; background:var(--surface); color:var(--text); border-radius:22px 22px 0 0; padding:18px 16px 0; min-height:calc(100vh - 24px - env(safe-area-inset-top)); box-shadow:var(--shadow); }
+.jr-mini { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:4px 0 12px; } .jr-m { background:none; padding:6px 2px 8px; min-height:44px; border-radius:14px; display:flex; flex-direction:column; align-items:center; gap:2px; min-width:0; text-align:center; color:var(--text); }
+.jr-m b { font-size:12px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .jr-m span:not(.jr-svg) { font-size:11px; color:var(--muted); font-weight:600; } .jr-svg { display:block; width:46px; height:56px; color:var(--muted); } .jr-svg svg { width:100%; height:100%; display:block; } .jr-svg.big { width:64px; height:78px; }
+.jr-dot { display:inline-block; width:8px; height:8px; border-radius:99px; margin-right:5px; background:var(--good); } .jr-dot.w { background:var(--warn); } .jr-row { display:flex; gap:8px; align-items:center; } .jr-row > .grow { flex:1; min-width:0; } .jr-row input { flex:1; min-width:0; }
+.jr-card { display:flex; gap:12px; align-items:center; padding:12px; border-radius:18px; background:var(--surface-2); margin-bottom:10px; } .jr-hit { background:none; padding:0; min-height:44px; text-align:left; color:var(--text); } .jr-pct { font-size:30px; font-weight:800; line-height:1.1; } .jr-add { background:var(--accent); color:#fff; font-weight:800; padding:0 18px; }
+.jr-big { font-size:44px; font-weight:800; line-height:1; margin-top:14px; } .jr-stage { position:relative; height:230px; border-radius:20px; overflow:hidden; background:radial-gradient(120% 90% at 50% 0%, var(--accent-soft), transparent 70%), var(--surface-2); touch-action:pan-y; } .jr-stage.short { height:170px; } .jr-stage canvas { width:100%; height:100%; display:block; } .jr-static { height:100%; display:flex; justify-content:center; color:var(--muted); padding:10px 0; box-sizing:border-box; } .jr-static svg { height:100%; }
+.jr-float { position:absolute; left:50%; top:34%; transform:translateX(-50%); font-weight:800; font-size:20px; color:var(--good); pointer-events:none; text-shadow:0 1px 6px rgba(0,0,0,.25); }
+.jr-chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; } .jr-opts { display:grid; grid-template-columns:1fr 1fr; gap:8px; } .jr-opts.k { grid-template-columns:repeat(3,1fr); }
+.jr-chip { min-height:44px; padding:6px 12px; border-radius:14px; background:var(--surface-2); font-weight:600; font-size:14px; } .jr-chip.sel { box-shadow:0 0 0 2px var(--accent); background:var(--accent-soft); color:var(--accent); font-weight:800; } .jr-chip.sq { width:48px; padding:0; font-size:20px; } .jr-opt { display:flex; flex-direction:column; align-items:flex-start; text-align:left; gap:2px; } .jr-opt span { font-size:12px; font-weight:600; opacity:.8; }
+.jr-sw { width:44px; height:44px; padding:0; border-radius:99px; border:3px solid transparent; background-clip:padding-box; } .jr-sw.sel { box-shadow:0 0 0 2px var(--text); } .jr-plan { padding:12px; border-radius:16px; background:var(--surface-2); margin:12px 0; } .jr-plan .jr-chip { background:var(--surface); }
+.jr-st { display:inline-block; padding:4px 10px; border-radius:99px; font-size:12px; font-weight:800; white-space:nowrap; } .jr-st.good { background:rgba(67,212,131,.18); color:var(--good); } .jr-st.warn { background:rgba(242,180,58,.2); color:var(--warn); }
+.jr-tip { display:flex; gap:10px; align-items:flex-start; padding:8px 0; font-size:14px; color:var(--text); } .jr-tip .ic { color:var(--accent); flex:none; }
 .sheet-h { font-size:20px; font-weight:800; margin-bottom:8px; } .sheet-f { position:sticky; bottom:0; background:var(--surface); padding:12px 0 calc(14px + env(safe-area-inset-bottom)); margin-top:10px; }
 .irow { display:flex; align-items:center; gap:8px; border-bottom:1px solid var(--line); } .irow .imain { flex:1; min-width:0; text-align:left; background:transparent; padding:10px 4px; }
 .itop { display:flex; align-items:center; gap:8px; } .ititle { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:700; }
@@ -420,7 +431,7 @@ let memory = null; // fallback if localStorage is blocked
 function defaults() {
   const c = [['Food & Groceries','🛒'],['Eating Out','🍔'],['Transport','🚗'],['Bills & Utilities','💡'],['Shopping','🛍️'],['Health','💊'],['Fun','🎉'],['Other','📦']];
   return { startDay:1, accent:'#0f9d8a', lastBackup:null, expenses:[], income:[], streams:[], transfers:[], adjustments:[], investments:[], contribs:[], bills:[], events:[], owed:[], holidays:{ on:true, islamicShift:0, seasonal:false }, fee:{ on:false, pct:0.1, min:0.5, max:20 },
-    modules:{ expenses:true, bills:true, invest:true, owed:true, events:true, holidays:true }, setupDone:false, name:'', milestones:{ done:[], queued:[], lastMonth:'' },
+    goals:[], modules:{ expenses:true, bills:true, invest:true, owed:true, events:true, holidays:true, goals:true }, setupDone:false, name:'', milestones:{ done:[], queued:[], lastMonth:'' },
     accounts:[{ id:'a1', name:'Main', type:'debit', start:0, limit:0, hue:200 }], defaultAcct:'a1', mascot:mascotDefaults(), buffer:0, importedIds:[], lastInboxImport:'',
     cats:c.map((x,i) => ({ id:'c'+(i+1), name:x[0], emoji:x[1], budget:0 })) };
 }
@@ -456,13 +467,14 @@ function migrate(d) {
   d.investments.forEach(v => ensureHorizon(v, iso(new Date())));
   d.owed = d.owed.filter(o => o && typeof o === 'object' && +o.amt > 0); const isD = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
   d.owed.forEach(o => { o.id = o.id || uid(); o.who = String(o.who || 'Someone').trim() || 'Someone'; o.amt = +o.amt; o.date = isD(o.date) ? o.date : ''; o.note = o.note || ''; o.paid = !!o.paid; o.paidDate = o.paid && isD(o.paidDate) ? o.paidDate : ''; o.incomeId = o.paid && typeof o.incomeId === 'string' ? o.incomeId : ''; });
+  d.goals = cleanGoals(d.goals, d.accounts);
   const hl = d.holidays && typeof d.holidays === 'object' ? d.holidays : {}; d.holidays = { on:hl.on !== false, islamicShift:[-1, 0, 1].includes(+hl.islamicShift) ? +hl.islamicShift : 0, seasonal:!!hl.seasonal };
   d.transfers = d.transfers.filter(x => x && typeof x === 'object'); d.transfers.forEach(x => { if (+x.fee > 0) x.fee = r2(+x.fee); else delete x.fee; });
   d.expenses.forEach(x => { x.auto = x.auto === true; if (!x.auto) delete x.auto; }); // auto = made by a transfer fee, linked by transferId; an orphan is dropped
   d.expenses = d.expenses.filter(x => !x.auto || (x.transferId && d.transfers.some(t => t.id === x.transferId && +t.fee > 0)));
   // what the app tracks (UI only, nothing is deleted), first-run flag, name, small-reward milestones
   const hadMods = d.modules && typeof d.modules === 'object', mo = hadMods ? d.modules : {};
-  d.modules = { expenses:true, bills:mo.bills !== false, invest:mo.invest !== false, owed:mo.owed !== false, events:mo.events !== false, holidays:hadMods ? mo.holidays !== false : d.holidays.on }; d.holidays.on = d.modules.holidays;
+  d.modules = { expenses:true, bills:mo.bills !== false, invest:mo.invest !== false, owed:mo.owed !== false, events:mo.events !== false, holidays:hadMods ? mo.holidays !== false : d.holidays.on, goals:mo.goals !== false }; d.holidays.on = d.modules.holidays;
   d.name = typeof d.name === 'string' ? d.name.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 24) : '';
   const hasContent = ['expenses', 'income', 'streams', 'transfers', 'investments', 'contribs', 'bills', 'events', 'owed'].some(k => d[k].length) || d.accounts.length > 1 || !!d.lastBackup; // existing users never see first-run
   d.setupDone = typeof d.setupDone === 'boolean' ? d.setupDone : hasContent;
@@ -1053,7 +1065,8 @@ function downloadText(name, text, mime) {
 function balanceOf(a, d) {
   const tot = (l, f) => l.filter(f).reduce((t, x) => t + x.amt, 0);
   const net = tot(d.income, x => x.acct === a.id) + tot(d.transfers, x => x.to === a.id) - tot(d.expenses, x => x.acct === a.id) - tot(d.transfers, x => x.from === a.id)
-    - tot(d.contribs || [], x => x.acct === a.id && x.kind !== 'out') + tot(d.contribs || [], x => x.acct === a.id && x.kind === 'out'); // money put into an investment leaves the account (not an expense)
+    - tot(d.contribs || [], x => x.acct === a.id && x.kind !== 'out') + tot(d.contribs || [], x => x.acct === a.id && x.kind === 'out') // money put into an investment leaves the account (not an expense)
+    - tot(goalDeps(d), x => x.acct === a.id); // money put into a saving jar leaves the account; a withdrawal (negative) comes back. Not an expense
   const adj = d.adjustments.filter(x => x.acct === a.id).reduce((t, x) => t + x.delta, 0);
   return (a.type === 'credit' ? a.start - net : a.start + net) + adj;
 }
@@ -1462,6 +1475,7 @@ function accountPanel(a, p) {
     .concat(data.transfers.filter(x => x.from === a.id).map(x => ({ d:x.date, t:x.ts || 0, label:'Transfer to ' + acctOf(x.to).name, v:-(x.amt + (x.fee || 0)), fee:x.fee, tap:['tr', x.id] })))
     .concat(data.adjustments.filter(x => x.acct === a.id).map(x => ({ d:x.date, t:x.ts || 0, label:'Balance adjustment', v:cr ? -x.delta : x.delta })))
     .concat(data.contribs.filter(x => x.acct === a.id).map(x => { const v = data.investments.find(i => i.id === x.inv); return { d:x.date, t:x.ts || 0, label:(x.kind === 'out' ? 'Withdrawn from ' : 'Invested in ') + (v ? v.name : 'a deleted investment'), v:x.kind === 'out' ? x.amt : -x.amt }; }))
+    .concat(goalDeps(data).filter(x => x.acct === a.id).map(x => ({ d:x.date, t:x.ts || 0, label:(x.amt < 0 ? 'Taken out of ' : 'Saved in ') + x.gname, v:-x.amt })))
     .sort((x, y) => y.d.localeCompare(x.d) || y.t - x.t).slice(0, 8);
   card.append(h('div', { class:'sep' }), h('div', { class:'field-l', text:'Recent activity' }));
   if (!items.length) card.append(h('div', { class:'muted', text:'Nothing yet on this account.' }));
@@ -1484,14 +1498,317 @@ function accountPanel(a, p) {
   return card;
 }
 
+// ---------- SAVING JARS: pure logic first (everything takes the data object, so it can be tested) ----------
+const GOAL_MAX = 12, GOAL_MS = [25, 50, 75, 100], GOAL_COLORS = ['#2f80ed', '#0f9d8a', '#f2994a', '#9b51e0', '#eb5757', '#27ae60'];
+const GOAL_KINDS = { trip:['Trip', ['✈️', '🏖️', '🗺️', '🏕️']], car:['Car', ['🚗', '🏍️', '🛠️']], device:['Device', ['📱', '💻', '🎮', '📷']], home:['Home', ['🏠', '🛋️', '🔑']], other:['Other', ['🎯', '🎁', '💍', '🎓']] };
+const r50 = n => Math.max(0, Math.round(n / 50) * 50), isoD = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s), numStr = v => /^\d+([.,]\d+)?$/.test(String(v).trim());
+function goalDeps(d) { return (d.goals || []).reduce((l, g) => l.concat((g.deposits || []).map(x => ({ id:x.id, date:x.date, amt:x.amt, acct:x.acct, ts:x.ts, gname:g.name, gid:g.id }))), []); }
+function goalSaved(g) { return Math.max(0, r2((g.deposits || []).reduce((t, x) => t + x.amt, 0))); }
+function goalSetAside(d, p) { // money moved out of an account into a jar during the period, net of withdrawals. "Just track it" money never left an account, so it does not count
+  return Math.max(0, r2(goalDeps(d).filter(x => x.acct && x.date >= p.start && x.date <= p.end).reduce((t, x) => t + x.amt, 0))); }
+function cleanGoals(list, accts) { // makes saved or imported jars safe; running it twice changes nothing
+  const okAcct = id => typeof id === 'string' && accts.some(a => a.id === id), seen = {}, strip = (v, n) => String(v || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
+  return (Array.isArray(list) ? list : []).filter(g => g && typeof g === 'object' && +g.target > 0).slice(0, GOAL_MAX).map(g => {
+    const kind = GOAL_KINDS[g.kind] ? g.kind : 'other', id = typeof g.id === 'string' && g.id && !seen[g.id] ? g.id : uid(); seen[id] = 1;
+    return { id, name:strip(g.name, 30) || 'Saving jar', kind, icon:typeof g.icon === 'string' && g.icon.trim() ? [...strip(g.icon, 8)].slice(0, 2).join('') || GOAL_KINDS[kind][1][0] : GOAL_KINDS[kind][1][0],
+      color:/^#[0-9a-f]{6}$/i.test(g.color) ? g.color : GOAL_COLORS[0], target:r2(+g.target), deadline:isoD(g.deadline) ? g.deadline : null, created:isoD(g.created) ? g.created : iso(new Date()), planMode:g.planMode === 'catch' ? 'catch' : 'spread',
+      ms:(Array.isArray(g.ms) ? g.ms : []).filter((m, i, a) => GOAL_MS.includes(m) && a.indexOf(m) === i), behindAt:isoD(g.behindAt) ? g.behindAt : '', closedAt:isoD(g.closedAt) ? g.closedAt : null,
+      deposits:(Array.isArray(g.deposits) ? g.deposits : []).filter(x => x && isoD(x.date) && isFinite(+x.amt) && +x.amt !== 0).map(x => ({ id:typeof x.id === 'string' && x.id ? x.id : uid(), date:x.date, amt:r2(+x.amt), acct:okAcct(x.acct) ? x.acct : '', note:strip(x.note, 60), ts:+x.ts > 0 ? +x.ts : 0 })) }; });
+}
+function calMonths(a, b) { const x = parse(a), y = parse(b); let m = (y.getFullYear() - x.getFullYear()) * 12 + y.getMonth() - x.getMonth(); if (y.getDate() < x.getDate()) m--; return m; }
+function addMonthsIso(s, n) { const x = parse(s), first = new Date(x.getFullYear(), x.getMonth() + n, 1); return iso(new Date(first.getFullYear(), first.getMonth(), Math.min(x.getDate(), new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()))); }
+function goalPlan(g, t) { // the smart part. EGP, rounded to the nearest 50, never negative. t = today as YYYY-MM-DD
+  const saved = goalSaved(g), target = +g.target, remaining = Math.max(0, r2(target - saved)), done = saved >= target - 1e-9;
+  const o = { saved, remaining, pct:done ? 100 : Math.max(0, Math.min(99, Math.floor(saved / target * 100))), hasDeadline:!!g.deadline, monthsLeft:0, perMonthNeeded:0, expectedByNow:0, status:'open', gap:0, catchUp:0, spread:0, projectedFinish:null, suggestedNext:null };
+  if (done) { o.status = 'done'; return o; }
+  if (saved > 0) { const pace = saved / Math.max(1, Math.max(0, daysBetween(g.created, t)) / 30.4375); o.projectedFinish = addMonthsIso(t, Math.max(1, Math.ceil(remaining / pace))); }
+  if (!g.deadline) return o;
+  if (g.deadline < t) { o.status = 'overdue'; o.suggestedNext = remaining; return o; }
+  o.monthsLeft = Math.max(1, calMonths(t, g.deadline));
+  const total = Math.max(1, calMonths(g.created, g.deadline)), rate = target / total, el = Math.min(total, Math.max(0, calMonths(g.created, t)));
+  o.expectedByNow = r50(rate * el); o.gap = r50(Math.max(0, o.expectedByNow - saved)); o.spread = Math.min(remaining, r50(remaining / o.monthsLeft)); o.catchUp = Math.min(remaining, r50(rate + o.gap));
+  const tol = Math.max(50, target * .01);
+  o.status = o.expectedByNow - saved >= tol ? 'behind' : saved >= o.expectedByNow + rate * .5 ? 'ahead' : 'on_track';
+  if (o.status === 'behind') { o.perMonthNeeded = r50(rate); o.suggestedNext = g.planMode === 'catch' ? o.catchUp : o.spread; }
+  else { o.perMonthNeeded = r50(remaining / o.monthsLeft); o.suggestedNext = Math.min(remaining, o.perMonthNeeded); }
+  return o;
+}
+function goalTips(g, p, ctx, seed) { // pure and deterministic: a short rule table, 2 to 3 friendly tips, the soft warning first. Never shaming
+  ctx = ctx || {}; if (p.status === 'done') return [];
+  const first = [], rot = [];
+  if (ctx.income > 0 && p.hasDeadline && p.perMonthNeeded > ctx.income * .5) first.push({ id:'heavy', text:'This plan asks for more than half of your monthly income. A later deadline could make it feel lighter.' });
+  rot.push({ id:'payday', text:'Set a standing transfer for payday, so saving happens before spending.' }, { id:'leftover', text:'Whatever is left in a budget at the end of the period can go straight into this jar.' });
+  if (ctx.top && ctx.top.v >= 500) rot.push({ id:'trim', text:'Trimming ' + ctx.top.name + ' by 10% would free about ' + fmt(r50(ctx.top.v * .1)) + ' a month.' });
+  if (g.kind === 'device' || g.kind === 'car') rot.push({ id:'sell', text:'Selling something you no longer use can give this jar a nice boost.' });
+  if (g.kind === 'trip') rot.push({ id:'book', text:'Book early and check the Egyptian holiday calendar for cheaper, quieter dates.' });
+  if (g.kind === 'car' || g.kind === 'home') rot.push({ id:'down', text:'Keep the down payment separate and compare instalment offers before you decide.' });
+  if (p.status === 'behind') rot.push({ id:'small', text:'Small catch-up amounts add up. Even a little extra this week helps.' });
+  const k = Math.abs(seed | 0) % rot.length;
+  return first.concat(rot.slice(k), rot.slice(0, k)).slice(0, 3);
+}
+function goalCtx(d, t) { // what the tips look at: average monthly income and the biggest everyday category in the last 30 days
+  const from = addDays(t, -29), by = {}; d.expenses.filter(x => x.date >= from && x.date <= t && !x.auto && !x.billId).forEach(x => { by[x.cat] = (by[x.cat] || 0) + x.amt; });
+  const c = d.cats.filter(x => !/bill|health/i.test(x.name) && by[x.id] > 0).sort((a, b) => by[b.id] - by[a.id])[0];
+  return { income:incomeOf(d, t), top:c ? { name:c.name, v:by[c.id] } : null };
+}
+const goalFind = (d, id) => (d.goals || []).find(g => g.id === id);
+function goalAddDeposit(d, gid, o) { // o: { amt, acct ('' = just track it), date, note, out }. out = a withdrawal (stored as a negative amount)
+  const g = goalFind(d, gid); if (!g) return { err:'Jar not found.' };
+  const amt = r2(typeof o.amt === 'number' ? o.amt : numStr(o.amt) ? numAny(o.amt) : 0); if (!(amt > 0)) return { err:'Type an amount above zero.' };
+  const acct = o.acct || ''; if (acct && !d.accounts.some(a => a.id === acct)) return { err:'Pick an account.' };
+  const before = goalSaved(g); if (o.out && amt > before + 1e-9) return { err:'The jar holds only ' + fmt(before) + '.' };
+  const dep = { id:uid(), date:o.date || today(), amt:o.out ? -amt : amt, acct, note:String(o.note || '').slice(0, 60), ts:Date.now() }; g.deposits.push(dep);
+  return { u:{ gid, depId:dep.id }, dep, before, after:goalSaved(g) };
+}
+function goalUndoDeposit(d, u) { const g = goalFind(d, u.gid); if (g) g.deposits = g.deposits.filter(x => x.id !== u.depId); }
+function goalEditDeposit(d, gid, depId, o) { // keeps the direction (in or out); the amount is typed as a positive number
+  const g = goalFind(d, gid), i = g ? g.deposits.findIndex(x => x.id === depId) : -1; if (i < 0) return { err:'Not found.' };
+  const old = g.deposits[i], amt = r2(typeof o.amt === 'number' ? o.amt : numStr(o.amt) ? numAny(o.amt) : 0); if (!(amt > 0)) return { err:'Type an amount above zero.' };
+  const acct = o.acct || ''; if (acct && !d.accounts.some(a => a.id === acct)) return { err:'Pick an account.' }; if (!isoD(o.date)) return { err:'Pick a date.' };
+  const nx = Object.assign({}, old, { amt:old.amt < 0 ? -amt : amt, acct, date:o.date, note:String(o.note || '').slice(0, 60) }); g.deposits[i] = nx;
+  if (goalSaved(g) !== r2(g.deposits.reduce((t, x) => t + x.amt, 0))) { g.deposits[i] = old; return { err:'That would leave the jar below zero.' }; }
+  return { u:{ gid, i, before:old } };
+}
+function goalUndoEditDeposit(d, u) { const g = goalFind(d, u.gid); if (g && g.deposits[u.i]) g.deposits[u.i] = u.before; }
+function goalDeleteDeposit(d, gid, depId) {
+  const g = goalFind(d, gid), i = g ? g.deposits.findIndex(x => x.id === depId) : -1; if (i < 0) return { err:'Not found.' };
+  if (r2(g.deposits.reduce((t, x) => t + x.amt, 0) - g.deposits[i].amt) < 0) return { err:'Remove the later withdrawals first.' };
+  const dep = g.deposits.splice(i, 1)[0]; return { u:{ gid, i, dep } };
+}
+function goalUndoDeleteDeposit(d, u) { const g = goalFind(d, u.gid); if (g) g.deposits.splice(Math.min(u.i, g.deposits.length), 0, u.dep); }
+function goalMilestone(g, savedNow) { // marks every threshold reached (one time per jar and threshold) and returns the highest new one, or 0
+  const pc = g.target > 0 ? savedNow / g.target * 100 : 0, hit = GOAL_MS.filter(m => pc >= m - 1e-9 && !g.ms.includes(m)); hit.forEach(m => g.ms.push(m)); return hit.length ? hit[hit.length - 1] : 0; }
+function goalValidate(o, t) { // o: { name, target, deadline, start, keep } -> an inline message or null
+  if (!String(o.name || '').trim()) return 'Give the jar a name.';
+  if (!numStr(o.target) || !(numAny(o.target) > 0)) return 'The target must be a number above zero.';
+  if (o.deadline && o.deadline !== o.keep && !(o.deadline > t)) return 'Pick a deadline in the future, or leave it empty.';
+  if (String(o.start == null ? '' : o.start).trim()) { if (!numStr(o.start)) return 'The starting amount must be a number.'; if (numAny(o.start) >= numAny(o.target)) return 'The starting amount is already at the target. Make the target bigger.'; }
+  return null;
+}
+function goalSaveForm(d, f, t, id) { // create or edit; returns { g, u } or { err }
+  const err = goalValidate(Object.assign({}, f, { keep:id ? (goalFind(d, id) || {}).deadline : '' }), t); if (err) return { err };
+  const name = String(f.name).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 30), kind = GOAL_KINDS[f.kind] ? f.kind : 'other', put = g => Object.assign(g, { name, kind, icon:f.icon || GOAL_KINDS[kind][1][0], color:f.color, target:r2(numAny(f.target)), deadline:f.deadline || null });
+  if (id) { const i = d.goals.findIndex(g => g.id === id), snap = JSON.parse(JSON.stringify(d.goals[i])); put(d.goals[i]); return { g:d.goals[i], u:{ edit:true, i, snap } }; }
+  if (d.goals.length >= GOAL_MAX) return { err:'You can have up to ' + GOAL_MAX + ' jars.' };
+  const g = put({ id:uid(), planMode:'spread', ms:[], behindAt:'', closedAt:null, created:t, deposits:[] });
+  if (String(f.start || '').trim() && numAny(f.start) > 0) g.deposits.push({ id:uid(), date:t, amt:r2(numAny(f.start)), acct:'', note:'Starting amount', ts:Date.now() });
+  goalMilestone(g, goalSaved(g)); d.goals.push(g); return { g, u:{ create:true, id:g.id } };
+}
+function goalUndoSave(d, u) { if (u.create) d.goals = d.goals.filter(g => g.id !== u.id); else d.goals[u.i] = u.snap; }
+function goalDelete(d, gid, mode, toAcct) { // mode 'return': the money goes back (to the chosen account, or where it came from). mode 'keep': the jar goes, the accounts stay as they are now
+  const i = d.goals.findIndex(g => g.id === gid); if (i < 0) return null; const g = d.goals[i], net = {}, ids = [];
+  g.deposits.forEach(x => { if (x.acct) net[x.acct] = r2((net[x.acct] || 0) + x.amt); });
+  const eff = (aid, n) => ((d.accounts.find(a => a.id === aid) || {}).type === 'credit' ? -n : n), adj = (aid, delta) => { if (Math.abs(delta) < .005 || !d.accounts.some(a => a.id === aid)) return; const a = { id:uid(), acct:aid, delta:r2(delta), date:today(), ts:Date.now() }; d.adjustments.push(a); ids.push(a.id); };
+  Object.keys(net).forEach(a => { if (mode === 'keep') adj(a, -eff(a, net[a])); else if (toAcct && toAcct !== a) { adj(a, -eff(a, net[a])); adj(toAcct, eff(toAcct, net[a])); } });
+  d.goals.splice(i, 1); return { i, g, ids };
+}
+function goalUndoDelete(d, u) { d.adjustments = d.adjustments.filter(a => !u.ids.includes(a.id)); d.goals.splice(Math.min(u.i, d.goals.length), 0, u.g); }
+const goalLvl = g => g.target > 0 ? Math.min(100, goalSaved(g) / g.target * 100) : 0, jarCoins = pct => pct <= 0 ? 0 : Math.min(40, Math.max(1, Math.round(pct * .4)));
+
+// ---------- SAVING JARS: the jar pictures (a flat SVG one for lists and as the fallback, and one shared 3D jar) ----------
+let jarN = 0;
+function jarSvg(pct, color) { // static SVG jar: glass, a coloured level and a few coins. Colours are always validated hex values
+  const id = 'jc' + (++jarN), lv = Math.max(0, Math.min(100, pct)), top = (108 - 80 * lv / 100).toFixed(1), n = Math.min(7, Math.ceil(lv / 100 * 7)), CP = [[34, 104], [48, 104], [62, 104], [41, 99], [55, 99], [48, 94], [34, 94]], body = 'M22 26Q22 22 26 22H70Q74 22 74 26V104Q74 112 66 112H30Q22 112 22 104Z';
+  return '<svg viewBox="0 0 96 120" aria-hidden="true"><defs><clipPath id="' + id + '"><path d="' + body + '"/></clipPath></defs><path d="' + body + '" fill="rgba(160,200,230,.14)"/>'
+    + '<g clip-path="url(#' + id + ')"><rect x="20" y="' + top + '" width="56" height="' + (122 - top) + '" fill="' + color + '" opacity=".62"/>' + CP.slice(0, n).map(c => '<ellipse cx="' + c[0] + '" cy="' + c[1] + '" rx="7.5" ry="3.2" fill="#f2c94c" stroke="#c99a10" stroke-width="1"/>').join('') + '</g>'
+    + '<path d="' + body + '" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="2"/><rect x="19" y="12" width="58" height="10" rx="4" fill="currentColor" fill-opacity=".5"/><path d="M29 34V92" stroke="#fff" stroke-opacity=".4" stroke-width="3" stroke-linecap="round"/></svg>';
+}
+const J3 = { r:null, ok:undefined, force:'', frames:0, ms:0 }; // the single shared WebGL renderer: made when a jar sheet opens, disposed when it closes
+function jarGL() { // 3D only with motion on (not Quiet, not reduced motion, not the self-check), Three loaded and WebGL present
+  if (J3.force === 'off' || !motionOk() || !window.THREE) return false;
+  if (J3.ok === undefined) { try { const c = document.createElement('canvas'), gl = c.getContext('webgl') || c.getContext('experimental-webgl'); J3.ok = !!gl; if (gl) { const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } } catch (e) { J3.ok = false; } }
+  return J3.ok;
+}
+function jar3Stop() {
+  const s = J3.r; if (!s) return; J3.r = null; cancelAnimationFrame(s.raf); document.removeEventListener('visibilitychange', s.vis);
+  try { s.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => m.dispose()); }); s.cm.dispose && s.cm.dispose(); s.renderer.dispose(); if (s.renderer.forceContextLoss) s.renderer.forceContextLoss(); } catch (e) { /* already gone */ }
+  if (s.cv.parentNode) s.cv.remove();
+}
+function jar3Mount(host, spec, onLost) { // returns a controller, or null (the caller then draws the SVG jar)
+  jar3Stop(); if (!jarGL()) return null; const T = THREE, W = host.clientWidth || 320, H = host.clientHeight || 230; let renderer;
+  try { renderer = new T.WebGLRenderer({ antialias:true, alpha:true }); } catch (e) { return null; }
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); renderer.setSize(W, H); const cv = renderer.domElement; cv.setAttribute('aria-hidden', 'true'); host.append(cv);
+  const scene = new T.Scene(), cam = new T.PerspectiveCamera(32, W / H, .1, 50); cam.position.set(0, .6, 7.2); cam.lookAt(0, -.05, 0);
+  scene.add(new T.HemisphereLight(0xffffff, 0x8e9db0, .95)); const dl = new T.DirectionalLight(0xffffff, .9); dl.position.set(3, 5, 6); scene.add(dl); const rl = new T.DirectionalLight(0x9ec9ff, .55); rl.position.set(-4, 2, -3); scene.add(rl);
+  const grp = new T.Group(); grp.rotation.x = .1; scene.add(grp);
+  const glass = new T.MeshStandardMaterial({ color:0xdff3ff, transparent:true, opacity:.2, roughness:.05, metalness:.1, side:T.DoubleSide, depthWrite:false }), gold = new T.MeshStandardMaterial({ color:0xf2c94c, roughness:.35, metalness:.55 });
+  grp.add(new T.Mesh(new T.CylinderGeometry(1, 1, 2.5, 40, 1, true), glass)); const base = new T.Mesh(new T.CylinderGeometry(1, 1, .08, 40), glass); base.position.y = -1.25; grp.add(base);
+  const rim = new T.Mesh(new T.TorusGeometry(1, .07, 10, 40), new T.MeshStandardMaterial({ color:0xeaf6ff, transparent:true, opacity:.6, roughness:.1 })); rim.rotation.x = Math.PI / 2; rim.position.y = 1.25; grp.add(rim);
+  const lid = new T.Mesh(new T.CylinderGeometry(.6, .6, .12, 36), new T.MeshStandardMaterial({ color:0x35507a, roughness:.5, metalness:.25 })); lid.position.set(1.7, -1.2, .45); lid.rotation.z = .08; scene.add(lid);
+  const liqMat = new T.MeshStandardMaterial({ color:new T.Color(spec.color), transparent:true, opacity:.88, roughness:.25, metalness:.05, emissive:new T.Color(spec.color), emissiveIntensity:.12 }), liq = new T.Mesh(new T.CylinderGeometry(.93, .93, 1, 36), liqMat); grp.add(liq);
+  const cgeo = new T.CylinderGeometry(.24, .24, .07, 22), cm = new T.InstancedMesh(cgeo, gold, 40), dm = new T.Object3D(); grp.add(cm); const pool = []; for (let i = 0; i < 8; i++) { const m = new T.Mesh(cgeo, gold); m.visible = false; grp.add(m); pool.push(m); }
+  const layerY = n => -1.12 + Math.floor(n / 5) * .075, setCoins = n => { for (let i = 0; i < 40; i++) { const layer = Math.floor(i / 5), a = i % 5 / 5 * Math.PI * 2 + layer * .7, r = .5 + (layer % 2) * .06; dm.position.set(Math.cos(a) * r, -1.12 + layer * .075, Math.sin(a) * r); dm.rotation.set(.16 * Math.sin(i * 12.9), 0, .16 * Math.cos(i * 7.3)); dm.updateMatrix(); cm.setMatrixAt(i, dm.matrix); } cm.count = n; cm.instanceMatrix.needsUpdate = true; };
+  const S = { renderer, scene, cam, cv, cm, raf:0, last:0, ry:.5, drag:0, pct:spec.pct, color:spec.color, coinsN:spec.coins || 0, anim:null, vis:null };
+  const level = p => { const hh = Math.max(.001, 2.3 * Math.max(0, Math.min(100, p)) / 100); liq.scale.y = hh; liq.position.y = -1.2 + hh / 2; liq.visible = p > 0; };
+  level(S.pct); setCoins(S.coinsN); J3.r = S;
+  const frame = now => {
+    S.raf = 0; if (J3.r !== S) return; if (!cv.isConnected) return jar3Stop(); if (document.hidden) return;
+    S.raf = requestAnimationFrame(frame); if (now - S.last < 28) return; const dt = Math.min(80, now - (S.last || now)); S.last = now; const t0 = performance.now(), A = S.anim;
+    S.ry += dt * .00045; grp.rotation.y = S.ry + S.drag;
+    if (A) { let landed = 0; for (let i = 0; i < A.add; i++) { const m = pool[i], k = Math.max(0, Math.min(1, (now - A.t0 - i * A.stag) / A.fall)); m.visible = k > 0 && k < 1; if (k >= 1) landed++; if (m.visible) { m.position.set(((i * 37) % 7 - 3) * .1, 3.4 + (A.y1 - 3.4) * k * k, ((i * 53) % 7 - 3) * .1); m.rotation.x = k * 5 + i; } }
+      if (A.add) cm.count = Math.min(40, A.n0 + Math.floor((A.n1 - A.n0) * landed / A.add)); else cm.count = A.n1;
+      const lk = Math.max(0, Math.min(1, (now - A.t0 - A.lv0) / A.lvd)), e = 1 - Math.pow(1 - lk, 3); S.pct = A.from + (A.to - A.from) * e; level(S.pct); A.onFrame && A.onFrame(S.pct);
+      if (now - A.t0 >= Math.max(A.lv0 + A.lvd, A.add ? (A.add - 1) * A.stag + A.fall : 0)) { S.anim = null; S.pct = A.to; S.coinsN = A.n1; level(S.pct); cm.count = A.n1; pool.forEach(m => { m.visible = false; }); A.onFrame && A.onFrame(S.pct); A.done && A.done(); } }
+    renderer.render(scene, cam); J3.frames++; J3.ms += performance.now() - t0;
+  };
+  S.vis = () => { if (!document.hidden && !S.raf && J3.r === S) S.raf = requestAnimationFrame(frame); }; document.addEventListener('visibilitychange', S.vis); S.raf = requestAnimationFrame(frame);
+  let dx = null; cv.addEventListener('pointerdown', e => { dx = e.clientX; }); cv.addEventListener('pointermove', e => { if (dx !== null && e.buttons) { S.drag += (e.clientX - dx) * .012; dx = e.clientX; } }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => cv.addEventListener(n, () => { dx = null; })); cv.style.touchAction = 'pan-y';
+  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); if (J3.r !== S) return; jar3Stop(); onLost && onLost(); }); // a renderer we stopped on purpose also reports "lost": ignore that
+  return { state:() => ({ pct:S.pct, color:S.color }),
+    set:(p, c, n) => { S.anim = null; S.pct = p; level(p); S.coinsN = n == null ? jarCoins(p) : n; setCoins(S.coinsN); if (c) { S.color = c; { liqMat.color.set(c); liqMat.emissive.set(c); } } },
+    color:c => { S.color = c; { liqMat.color.set(c); liqMat.emissive.set(c); } },
+    drop:(to, n1, onFrame, done) => { const add = to > S.pct ? Math.max(3, Math.min(8, n1 - S.coinsN)) : 0; S.anim = { t0:performance.now(), from:S.pct, to, n0:S.coinsN, n1, add, stag:95, fall:620, lv0:add ? 380 : 0, lvd:900, y1:layerY(S.coinsN) + .08, onFrame, done }; if (!S.raf && !document.hidden) S.raf = requestAnimationFrame(frame); } };
+}
+function jarStatic(host, spec) { // the fallback: a flat jar with the level, a fade and a count-up. Used for no WebGL, no Three, reduced motion, Quiet and the self-check
+  const S = { pct:spec.pct, color:spec.color }, wrap = h('div', { class:'jr-static' }); host.replaceChildren(wrap); const draw = () => { wrap.innerHTML = jarSvg(S.pct, S.color); }; draw();
+  return { state:() => S, set:(p, c) => { S.pct = p; if (c) S.color = c; draw(); }, color:c => { S.color = c; draw(); },
+    drop:(to, n, onFrame, done) => { const from = S.pct; S.pct = to; draw();
+      if (motionOk() && wrap.animate) { wrap.animate([{ opacity:.45 }, { opacity:1 }], { duration:400, easing:'ease-out' }); const t0 = performance.now(); (function f(now) { const k = Math.min(1, (now - t0) / 500); onFrame && onFrame(from + (to - from) * k); if (k < 1 && wrap.isConnected) requestAnimationFrame(f); else done && done(); })(t0); }
+      else { onFrame && onFrame(to); done && done(); } } };
+}
+function jarShow(host, spec) { // one controller, either 3D or flat; if the GPU context is lost it quietly becomes flat
+  host.replaceChildren(); const W = { impl:null }; const m3 = jar3Mount(host, spec, () => { W.impl = jarStatic(host, W.impl ? W.impl.state() : spec); W.gl = false; });
+  W.impl = m3 || jarStatic(host, spec); W.gl = !!m3; W.set = (...a) => W.impl.set(...a); W.drop = (...a) => W.impl.drop(...a); W.color = c => W.impl.color(c); return W;
+}
+
+// ---------- SAVING JARS: the screens ----------
+let JU = null; // the open jar detail, so an Undo can repaint it
+const jarGood = p => p.status !== 'behind' && p.status !== 'overdue';
+function goalsCard(s) { // Month tab: up to three little jars, only when the module is on
+  if (!mod('goals')) return; const t = today(), act = data.goals.filter(g => !g.closedAt), card = h('div', { class:'card flat' }, secTitle('Saving jars', 'bank'));
+  if (!act.length) card.append(h('div', { class:'muted', style:'margin-bottom:10px', text:'Save toward a trip, a car or a new device and watch the jar fill up.' }));
+  else { const row = h('div', { class:'jr-mini' });
+    act.slice(0, 3).forEach(g => { const p = goalPlan(g, t), b = h('button', { class:'jr-m', 'aria-label':g.name + ', ' + p.pct + ' percent, ' + (p.status === 'done' ? 'goal reached' : fmt(p.remaining) + ' to go'), onclick: () => goalOpen(g.id) }), v = h('span', { class:'jr-svg' });
+      v.innerHTML = jarSvg(goalLvl(g), g.color); b.append(v, h('b', { text:g.icon + ' ' + g.name }), h('span', {}, h('i', { class:'jr-dot' + (jarGood(p) ? '' : ' w') }), p.pct + '%'), h('span', { text:p.status === 'done' ? 'Goal reached' : fmt(p.remaining) + ' to go' })); row.append(b); });
+    card.append(row); }
+  card.append(h('div', { class:'jr-row' }, act.length ? h('button', { class:'grow', text:'See all', onclick:goalsOpen }) : null, h('button', { class:'grow', style:'background:var(--accent-soft);color:var(--accent);font-weight:800', text:act.length ? 'New jar' : 'Start a jar', onclick: () => goalForm() })));
+  s.append(card);
+}
+function jarSheet(label, onClose) { // the shared sheet shell (it uses the same #txsheet so only one sheet is ever open)
+  txClose(); const sheet = h('div', { id:'txsheet', role:'dialog', 'aria-modal':'true', 'aria-label':label }), box = h('div', { class:'sheet' }); sheet.append(box);
+  sheet.addEventListener('click', e => { if (e.target === sheet) onClose(); }); document.body.append(sheet); bubbleHide(true); sheetIn(sheet); return { sheet, box };
+}
+function jarAcctSel(value, noneLabel, aria) { const s = h('select', { 'aria-label':aria }); data.accounts.forEach(a => s.append(h('option', { value:a.id, text:a.name, selected:a.id === value }))); s.append(h('option', { value:'', text:noneLabel, selected:value === '' })); return s; }
+function goalReact(g, m) { // Baron: a bubble at 25/50/75 (at most one automatic bubble a day, never in Quiet) and the cheer plus confetti at 100
+  if (!m || data.mascot.quiet || location.hash === '#test' || BA.tour) return;
+  if (m === 100) { setTimeout(() => { baronFx('cheer'); celebrate('Goal reached: ' + clip(g.name, 24) + '. Splendid saving!'); }, 600); return; }
+  const t = today(); if (data.mascot.lastBubbleDate === t) return; data.mascot.lastBubbleDate = t; save();
+  setTimeout(() => bubbleShow({ kind:'goal', text:m + '% of ' + clip(g.name, 24) + ' is saved. Steady and splendid.', mood:'proud', auto:true, buttons:[gotIt()] }), 600);
+}
+function goalDoDeposit(gid, amt, acct, out) { // one place for adding or taking out; returns { err } or the result
+  const g = goalFind(data, gid), r = goalAddDeposit(data, gid, { amt, acct, date:today(), out }); if (r.err) return r;
+  const m = out ? 0 : goalMilestone(g, r.after); save(); viewsRefresh();
+  toastUndo((out ? 'Took out ' : 'Added ') + fmt(Math.abs(r.dep.amt)) + (out ? ' from ' : ' to ') + g.name, () => { goalUndoDeposit(data, r.u); save(); viewsRefresh(); if (JU && JU.id === gid) JU.repaint(true); });
+  goalReact(g, m); return r;
+}
+function goalsOpen() { // the list of jars: cards like the picture, with a quick Amount and Add
+  const { box } = jarSheet('Saving jars', txClose), t = today(), foot = h('div', { class:'sheet-f' }), full = data.goals.length >= GOAL_MAX;
+  box.append(h('h2', { class:'sheet-h', text:'Saving jars' }));
+  const card = g => { const p = goalPlan(g, t), v = h('div', { class:'jr-svg big' }), inp = h('input', { inputMode:'decimal', placeholder:p.suggestedNext > 0 ? String(p.suggestedNext) : 'Amount', 'aria-label':'Amount for ' + g.name }), msg = h('div', { class:'neg', style:'font-size:13px', role:'alert' });
+    v.innerHTML = jarSvg(goalLvl(g), g.color); const add = () => { const r = goalDoDeposit(g.id, inp.value.trim() === '' && p.suggestedNext > 0 ? p.suggestedNext : inp.value, data.defaultAcct); if (r.err) msg.textContent = r.err; else goalsOpen(); };
+    return h('div', { class:'jr-card' }, h('button', { class:'jr-hit', 'aria-label':'Open ' + g.name, onclick: () => goalOpen(g.id) }, v),
+      h('div', { class:'grow', style:'min-width:0' }, h('button', { class:'jr-hit', style:'text-align:left;width:100%', onclick: () => goalOpen(g.id) }, h('div', { style:'font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap', text:g.icon + ' ' + g.name }),
+        h('div', { class:'jr-pct' }, h('i', { class:'jr-dot' + (jarGood(p) ? '' : ' w') }), p.pct + '%'), h('div', { class:'muted', text:fmt(p.saved) + ' of ' + fmt(g.target) }), h('div', { style:'font-weight:700;font-size:13px', text:p.status === 'done' ? 'Goal reached' : fmt(p.remaining) + ' to go' })),
+        g.closedAt ? null : h('div', { class:'jr-row', style:'margin-top:8px' }, inp, h('button', { class:'jr-add', text:'Add', onclick:add })), msg)); };
+  const act = data.goals.filter(g => !g.closedAt), old = data.goals.filter(g => g.closedAt);
+  if (!data.goals.length) box.append(h('div', { class:'muted', style:'margin:8px 0 12px', text:'No jars yet. Start one for a trip, a car or a new device.' }));
+  act.forEach(g => box.append(card(g))); if (old.length) { box.append(h('div', { class:'tx-l', text:'Finished' })); old.forEach(g => box.append(card(g))); }
+  foot.append(h('button', { class:'main', style:'margin-bottom:8px', disabled:full, onclick: () => goalForm() }, icon('plus', 20), full ? 'Up to ' + GOAL_MAX + ' jars' : 'New jar'), h('button', { style:'width:100%;min-height:48px', text:'Close', onclick:txClose })); box.append(foot);
+}
+function goalOpen(id) { // one jar: the 3D jar, the plan, the amount, the history
+  const g0 = goalFind(data, id); if (!g0) return; const { box } = jarSheet('Saving jar: ' + g0.name, () => close());
+  const close = () => { JU = null; jar3Stop(); txClose(); viewsRefresh(); };
+  const st = { amt:'', acct:data.defaultAcct, wd:false, wAmt:'', wAcct:data.defaultAcct, edit:null, seed:Math.floor(Date.now() / 864e5) }, stage = h('div', { class:'jr-stage' }), body = h('div'), msg = h('div', { class:'neg', style:'font-weight:600;margin:8px 0', role:'alert' });
+  box.append(h('div', { class:'jr-row', style:'margin-bottom:10px' }, h('h2', { class:'sheet-h grow', style:'margin:0', text:g0.icon + ' ' + g0.name }), h('button', { 'aria-label':'Edit jar', style:'width:44px;padding:0', onclick: () => { jar3Stop(); JU = null; goalForm(id); } }, icon('pencil', 18))), stage, body,
+    h('div', { class:'sheet-f' }, h('button', { class:'main', text:'Close', onclick:close })));
+  const lv0 = goalLvl(g0), ctl = jarShow(stage, { pct:lv0, color:g0.color, coins:jarCoins(lv0) }); let floatBusy = false;
+  const floater = txt => { if (!motionOk() || floatBusy) return; floatBusy = true; const f = h('div', { class:'jr-float', text:txt }); stage.append(f); const a = f.animate && f.animate([{ transform:'translate(-50%,10px)', opacity:0 }, { transform:'translate(-50%,-6px)', opacity:1, offset:.25 }, { transform:'translate(-50%,-56px)', opacity:0 }], { duration:1200, easing:'ease-out' }); const end = () => { f.remove(); floatBusy = false; }; if (a) a.onfinish = end; else end(); };
+  const move = (oldPct, ft) => { const g = goalFind(data, id), lv = goalLvl(g), p = goalPlan(g, today()); st.amt = p.suggestedNext > 0 && p.status !== 'done' ? String(p.suggestedNext) : ''; st.wd = false; st.wAmt = ''; paint(); const pe = $('jrPct'); if (pe) pe.textContent = oldPct + '%';
+    ctl.drop(lv, jarCoins(lv), v => { if (pe) pe.textContent = Math.floor(v) + '%'; }, () => { if (pe) pe.textContent = p.pct + '%'; }); if (ft) floater(ft); };
+  const add = () => { const g = goalFind(data, id), old = goalPlan(g, today()).pct, r = goalDoDeposit(id, st.amt, st.acct); if (r.err) { msg.textContent = r.err; return; } move(old, '+' + fmt(r.dep.amt)); };
+  const take = () => { const g = goalFind(data, id), old = goalPlan(g, today()).pct, r = goalDoDeposit(id, st.wAmt, st.wAcct, true); if (r.err) { msg.textContent = r.err; return; } move(old, ''); };
+  function paint() {
+    const g = goalFind(data, id); if (!g) return close(); const t = today(), p = goalPlan(g, t); body.replaceChildren(); JU = { id, repaint: keep => { if (keep) { const lv = goalLvl(goalFind(data, id) || g); ctl.set(lv, g.color, jarCoins(lv)); st.amt = ''; } paint(); } };
+    body.append(h('div', { class:'jr-big', id:'jrPct', text:p.pct + '%' }), h('div', { class:'muted', style:'font-size:15px;margin-top:4px', text:fmt(p.saved) + ' of ' + fmt(g.target) }),
+      p.status === 'done' ? h('div', { class:'jr-st good', style:'margin-top:6px', text:'Goal reached' }) : h('div', { style:'font-weight:800;font-size:17px;margin-top:2px', text:fmt(p.remaining) + ' to go' }));
+    if (p.status === 'done') body.append(h('button', { style:'width:100%;min-height:48px;margin-top:10px', text:g.closedAt ? 'Reopen this jar' : 'Mark as done', onclick: () => { g.closedAt = g.closedAt ? null : t; save(); viewsRefresh(); paint(); } }));
+    else if (g.closedAt) body.append(h('button', { style:'width:100%;min-height:48px;margin-top:10px', text:'Reopen this jar', onclick: () => { g.closedAt = null; save(); viewsRefresh(); paint(); } }));
+    if (p.status !== 'done') { // the plan
+      const plan = h('div', { class:'jr-plan' });
+      if (p.hasDeadline) {
+        const chipT = { ahead:'Ahead of plan', on_track:'On track', behind:'Behind by ' + fmt(p.gap), overdue:'Needs a new date' }[p.status];
+        plan.append(h('div', { class:'jr-row', style:'justify-content:space-between' }, h('b', { style:'font-size:16px', text:p.status === 'overdue' ? 'The deadline has passed' : 'Save ' + fmt(p.perMonthNeeded) + ' a month' }), h('span', { class:'jr-st ' + (jarGood(p) ? 'good' : 'warn'), text:chipT })),
+          h('div', { class:'muted', style:'margin-top:2px', text:p.status === 'overdue' ? 'It was ' + dayLong(g.deadline) + '. A new date keeps the plan useful.' : p.monthsLeft + (p.monthsLeft === 1 ? ' month' : ' months') + ' left, until ' + dayLong(g.deadline) }));
+        if (p.status === 'behind') {
+          const opt = (mode, title, sub, val) => { const on = g.planMode === mode; return h('button', { class:'jr-chip jr-opt' + (on ? ' sel' : ''), role:'radio', 'aria-checked':String(on), onclick: () => { g.planMode = mode; st.amt = String(val); save(); paint(); } }, h('b', { text:title }), h('span', { text:sub })); };
+          plan.append(h('div', { class:'muted', style:'margin:8px 0 6px', text:'Choose how to get back on track. Either way you can still type any amount.' }), h('div', { class:'jr-opts', role:'radiogroup', 'aria-label':'How to catch up' },
+            opt('spread', 'Spread it', fmt(p.spread) + ' a month for ' + p.monthsLeft + (p.monthsLeft === 1 ? ' month' : ' months'), p.spread), opt('catch', 'Catch up', fmt(p.catchUp) + ' next, then ' + fmt(p.perMonthNeeded) + ' a month', p.catchUp)));
+        } else if (p.status === 'ahead') plan.append(h('div', { style:'margin-top:8px', text:'You are ahead of plan. You could skip or lower next month.' }));
+        else if (p.status === 'overdue') plan.append(h('button', { style:'width:100%;margin-top:8px;min-height:48px', text:'Set a new deadline', onclick: () => { jar3Stop(); JU = null; goalForm(id, { focus:'deadline' }); } }));
+      } else {
+        plan.append(h('b', { style:'font-size:16px', text:'No deadline yet' }), h('div', { class:'muted', style:'margin-top:2px', text:p.projectedFinish ? 'At your pace you finish around ' + parse(p.projectedFinish).toLocaleDateString('en-GB', { month:'long', year:'numeric' }) + '.' : 'Add your first amount to see when you could finish.' }),
+          h('div', { class:'muted', style:'margin:8px 0 6px', text:'Pick a finish line and I will work out the monthly amount:' }));
+        const row = h('div', { class:'jr-opts' }); [6, 12, 18].forEach(n => row.append(h('button', { class:'jr-chip jr-opt', onclick: () => { g.deadline = addMonthsIso(t, n); save(); st.amt = String(Math.min(p.remaining, r50(p.remaining / n))); viewsRefresh(); paint(); } }, h('b', { text:'In ' + n + ' months' }), h('span', { text:fmt(r50(p.remaining / n)) + ' a month' }))));
+        row.append(h('button', { class:'jr-chip jr-opt', onclick: () => { jar3Stop(); JU = null; goalForm(id, { focus:'deadline' }); } }, h('b', { text:'Pick a date' }), h('span', { text:'Add a deadline' }))); plan.append(row);
+      }
+      body.append(plan);
+    }
+    if (!g.closedAt && p.status !== 'done') { // add money
+      body.append(h('div', { class:'tx-l', text:'Add to this jar' }), h('input', { inputMode:'decimal', value:st.amt, placeholder:'Amount', 'aria-label':'Amount to add', oninput: e => { st.amt = e.target.value; msg.textContent = ''; }, onkeydown: e => { if (e.key === 'Enter') add(); } }),
+        h('div', { class:'tx-l', text:'Take it from' }), (() => { const s = jarAcctSel(st.acct, 'Just track it (no account)', 'Take it from'); s.onchange = () => { st.acct = s.value; }; return s; })(), msg,
+        h('button', { class:'main', style:'margin-top:10px', onclick:add }, icon('plus', 20), 'Add to jar'));
+    }
+    if (p.saved > 0) { // take money out
+      body.append(h('button', { style:'width:100%;margin-top:8px;min-height:48px', text:st.wd ? 'Cancel' : 'Take money out', onclick: () => { st.wd = !st.wd; msg.textContent = ''; paint(); } }));
+      if (st.wd) body.append(h('div', { class:'jr-plan' }, h('div', { class:'tx-l', style:'margin-top:0', text:'Amount to take out' }), h('input', { inputMode:'decimal', value:st.wAmt, placeholder:'Up to ' + fmt(p.saved), 'aria-label':'Amount to take out', oninput: e => { st.wAmt = e.target.value; } }),
+        h('div', { class:'tx-l', text:'Put it back into' }), (() => { const s = jarAcctSel(st.wAcct, 'Just take it out of the jar', 'Put it back into'); s.onchange = () => { st.wAcct = s.value; }; return s; })(), h('button', { class:'main', style:'margin-top:10px', text:'Take out', onclick:take })));
+    }
+    const tips = goalTips(g, p, goalCtx(data, t), st.seed); if (tips.length) body.append(h('div', { class:'tx-l', text:'Tips' }), ...tips.map(x => h('div', { class:'jr-tip' }, icon('bulb', 18), h('span', { text:x.text }))));
+    const hist = g.deposits.slice().sort((a, b) => b.date.localeCompare(a.date) || (b.ts || 0) - (a.ts || 0)).slice(0, 8);
+    if (hist.length) { body.append(h('div', { class:'tx-l', text:'History' })); hist.forEach(x => { const a = data.accounts.find(k => k.id === x.acct);
+      body.append(tapRow(h('div', { class:'txrow' }, h('span', { class:'muted', text:dayName(x.date) + ' · ' + (x.note && x.acct === '' && x.amt > 0 ? x.note : a ? a.name : 'Not from an account') }), h('b', { text:(x.amt < 0 ? '-' : '+') + fmt(Math.abs(x.amt)) })), 'Edit ' + (x.amt < 0 ? 'withdrawal' : 'deposit') + ' of ' + fmt(Math.abs(x.amt)), () => { st.edit = st.edit === x.id ? null : x.id; paint(); }));
+      if (st.edit === x.id) { const ea = h('input', { inputMode:'decimal', value:String(Math.abs(x.amt)), 'aria-label':'Amount' }), ed = h('input', { type:'date', value:x.date, 'aria-label':'Date' }), en = h('input', { value:x.note || '', 'aria-label':'Note', maxLength:60 }), es = jarAcctSel(x.acct, 'No account', 'Account'), em = h('div', { class:'neg', role:'alert' });
+        body.append(h('div', { class:'jr-plan' }, h('div', { class:'tx-l', style:'margin-top:0', text:'Amount' }), ea, h('div', { class:'tx-l', text:'Date' }), ed, h('div', { class:'tx-l', text:'Account' }), es, h('div', { class:'tx-l', text:'Note' }), en, em,
+          h('div', { class:'jr-row', style:'margin-top:10px' }, h('button', { class:'grow', text:'Delete', onclick: () => { const r = goalDeleteDeposit(data, id, x.id); if (r.err) return em.textContent = r.err; save(); viewsRefresh(); st.edit = null; move(p.pct, ''); toastUndo('Deleted', () => { goalUndoDeleteDeposit(data, r.u); save(); viewsRefresh(); if (JU && JU.id === id) JU.repaint(true); }); } }),
+            h('button', { class:'grow main', style:'width:auto;min-height:44px;font-size:15px', text:'Save', onclick: () => { const r = goalEditDeposit(data, id, x.id, { amt:ea.value, date:ed.value, acct:es.value, note:en.value }); if (r.err) return em.textContent = r.err; save(); viewsRefresh(); st.edit = null; move(p.pct, ''); toastUndo('Saved', () => { goalUndoEditDeposit(data, r.u); save(); viewsRefresh(); if (JU && JU.id === id) JU.repaint(true); }); } })))); } }); }
+  }
+  paint(); const ps = goalPlan(g0, today()); if (ps.suggestedNext > 0 && ps.status !== 'done' && !g0.closedAt) { st.amt = String(ps.suggestedNext); paint(); }
+}
+function goalForm(id, o) { // create or edit a jar. The preview jar uses the same shared renderer
+  o = o || {}; const ex = id ? goalFind(data, id) : null; if (id && !ex) return; if (!ex && data.goals.length >= GOAL_MAX) { toast('You can have up to ' + GOAL_MAX + ' jars.'); return goalsOpen(); }
+  const back = () => { jar3Stop(); if (ex) goalOpen(id); else if (data.goals.length) goalsOpen(); else txClose(); }, { box } = jarSheet(ex ? 'Edit jar' : 'New jar', back), t = today();
+  const f = ex ? { name:ex.name, kind:ex.kind, icon:ex.icon, color:ex.color, target:String(ex.target), deadline:ex.deadline || '', start:'' } : { name:'', kind:'trip', icon:GOAL_KINDS.trip[1][0], color:GOAL_COLORS[0], target:'', deadline:'', start:'' };
+  const stage = h('div', { class:'jr-stage short' }), err = h('div', { class:'neg', style:'font-weight:600;margin:8px 0', role:'alert' }), kindBox = h('div', { class:'jr-opts k' }), iconBox = h('div', { class:'jr-chips' }), swBox = h('div', { class:'jr-chips' }), dl = h('input', { type:'date', value:f.deadline, 'aria-label':'Deadline', onchange: e => { f.deadline = e.target.value; } });
+  box.append(h('h2', { class:'sheet-h', text:ex ? 'Edit jar' : 'New jar' }), stage);
+  const lv = ex ? goalLvl(ex) : 35, ctl = jarShow(stage, { pct:lv, color:f.color, coins:jarCoins(lv) });
+  const paintKinds = () => { kindBox.replaceChildren(...Object.keys(GOAL_KINDS).map(k => h('button', { class:'jr-chip' + (f.kind === k ? ' sel' : ''), role:'radio', 'aria-checked':String(f.kind === k), onclick: () => { f.kind = k; f.icon = GOAL_KINDS[k][1][0]; paintKinds(); } }, GOAL_KINDS[k][1][0] + ' ' + GOAL_KINDS[k][0])));
+    iconBox.replaceChildren(...GOAL_KINDS[f.kind][1].map(e => h('button', { class:'jr-chip sq' + (f.icon === e ? ' sel' : ''), 'aria-label':'Icon ' + e, 'aria-pressed':String(f.icon === e), onclick: () => { f.icon = e; paintKinds(); } }, e)));
+    swBox.replaceChildren(...GOAL_COLORS.map(c => h('button', { class:'jr-sw' + (f.color === c ? ' sel' : ''), style:'background:' + c, 'aria-label':'Colour ' + c, 'aria-pressed':String(f.color === c), onclick: () => { f.color = c; ctl.color(c); paintKinds(); } }))); }; paintKinds();
+  const qd = (n, label) => h('button', { class:'jr-chip', text:label, onclick: () => { f.deadline = n ? addMonthsIso(t, n) : ''; dl.value = f.deadline; } });
+  box.append(h('div', { class:'tx-l', text:'Name' }), h('input', { value:f.name, maxLength:30, placeholder:'For example: Trip to Dahab', 'aria-label':'Name', oninput: e => { f.name = e.target.value; } }),
+    h('div', { class:'tx-l', text:'What is it for?' }), kindBox, iconBox, h('div', { class:'tx-l', text:'Colour' }), swBox,
+    h('div', { class:'tx-l', text:'Target (EGP)' }), h('input', { inputMode:'decimal', value:f.target, placeholder:'For example: 100000', 'aria-label':'Target', oninput: e => { f.target = e.target.value; } }),
+    h('div', { class:'tx-l', text:'Deadline (optional)' }), dl, h('div', { class:'jr-chips', style:'margin-top:8px' }, qd(3, '3 months'), qd(6, '6 months'), qd(12, '12 months'), qd(0, 'No deadline')));
+  if (!ex) box.append(h('div', { class:'tx-l', text:'Already saved (optional)' }), h('input', { inputMode:'decimal', placeholder:'For example: 5000', 'aria-label':'Starting amount', oninput: e => { f.start = e.target.value; } }), h('div', { class:'hint', text:'This is tracked without taking money from an account.' }));
+  const foot = h('div', { class:'sheet-f' }); box.append(err);
+  const doSave = () => { const r = goalSaveForm(data, f, t, id); if (r.err) { err.textContent = r.err; return; } save(); viewsRefresh(); jar3Stop(); goalOpen(r.g.id); toastUndo(ex ? 'Saved' : 'Jar created', () => { goalUndoSave(data, r.u); save(); viewsRefresh(); txClose(); }); };
+  const row2 = h('div', { class:'jr-row' }); foot.append(h('button', { class:'main', style:'margin-bottom:8px;min-height:52px', text:ex ? 'Save' : 'Create jar', onclick:doSave }));
+  if (ex) { const conf = h('div', { class:'jr-plan', hidden:true }), mode = h('select', { 'aria-label':'What happens to the money', onchange: () => { sel.hidden = mode.value !== 'return'; } }, h('option', { value:'return', text:'Return the money to an account' }), h('option', { value:'keep', text:'Just remove the jar' })), sel = acctSelect(data.defaultAcct, () => {});
+    conf.append(h('b', { text:'Delete "' + ex.name + '"?' }), h('div', { class:'muted', style:'margin:4px 0 8px', text:'The jar and its history go. Choose what happens to the ' + fmt(goalSaved(ex)) + ' inside.' }), mode, sel, h('div', { class:'jr-row', style:'margin-top:10px' }, h('button', { class:'grow', text:'Keep the jar', onclick: () => { conf.hidden = true; } }), h('button', { class:'grow', style:'background:var(--bad);color:#fff;font-weight:800', text:'Delete jar', onclick: () => { const u = goalDelete(data, id, mode.value, sel.value); save(); viewsRefresh(); jar3Stop(); JU = null; txClose(); toastUndo('Jar deleted', () => { goalUndoDelete(data, u); save(); viewsRefresh(); }); } })));
+    foot.append(conf); row2.append(h('button', { class:'grow', style:'min-height:48px', text:'Delete jar', onclick: () => { conf.hidden = false; conf.scrollIntoView && conf.scrollIntoView({ block:'nearest' }); } }));
+  }
+  row2.append(h('button', { class:'grow', style:'min-height:48px', text:'Cancel', onclick:back })); foot.append(row2); box.append(foot);
+  if (o.focus === 'deadline') setTimeout(() => dl.scrollIntoView && dl.scrollIntoView({ block:'center' }), 60);
+}
+
 function renderMonth() {
   const s = $('month'); s.replaceChildren(h('div', { class:'page-head' }, h('h1', { text:'This month' }), h('div', { id:'mascot-slot', hidden:true })));
   const p = periodFor(new Date(), data.startDay);
   horizonAll();
   const wb = warnBanner(); if (wb) s.append(wb);
-  if (!data.expenses.length) { s.append(emptyState()); renderAccounts(s, p); cashflowMini(s); waitingCard(s); animateIn(s); return; }
+  if (!data.expenses.length) { s.append(emptyState()); renderAccounts(s, p); cashflowMini(s); waitingCard(s); goalsCard(s); animateIn(s); return; }
   const exp = inPeriod(data.expenses, p), spent = sum(exp);
-  const inc = expectedIncome(), left = daysLeft(p, today()), pend = pendingObligations(data, today(), p.end, p.start), safe = safeToSpend(inc, spent, left, pend);
+  const inc = expectedIncome(), left = daysLeft(p, today()), pend = pendingObligations(data, today(), p.end, p.start), safe = safeToSpend(inc, spent, left, pend + goalSetAside(data, p));
   const by = c => sum(exp.filter(x => x.cat === c.id));
 
   if (backupDue()) s.append(h('a', { class:'banner', href:'#settings', onclick: e => { e.preventDefault(); showTab('settings'); } }, icon('shield', 20), 'Back up your data'));
@@ -1515,7 +1832,7 @@ function renderMonth() {
       h('div', { class:'sub', text:left + (left === 1 ? ' day' : ' days') + ' left' }),
       pend > 0 ? h('div', { class:'sub', text:'After ' + fmt(pend) + ' of bills' + (data.investments.length && mod('invest') ? ' and investment installments' : '') + ' still due this period' }) : null)));
 
-  renderAccounts(s, p); cashflowMini(s); waitingCard(s);
+  renderAccounts(s, p); cashflowMini(s); waitingCard(s); goalsCard(s);
   if (monthVisit) { monthVisit = false; const hb = $('heroBig'), sn = s.querySelector('.safe .num'); if (hb) countUp(hb, spent, 600); if (sn && safe > 0) { sn.dataset.pre = ''; countUp(sn, safe, 600); } }
 
   // daily chart
@@ -1600,6 +1917,7 @@ function importData(text) { // returns error string or null; replaces data on su
     && (d.events === undefined || (Array.isArray(d.events) && d.events.every(x => x && typeof x.title === 'string' && typeof x.date === 'string')))
     && (d.investments === undefined || (Array.isArray(d.investments) && d.investments.every(x => x && typeof x.name === 'string' && (x.plan === undefined || Array.isArray(x.plan)))))
     && (d.contribs === undefined || (Array.isArray(d.contribs) && d.contribs.every(x => x && x.amt > 0 && typeof x.date === 'string')))
+    && (d.goals === undefined || (Array.isArray(d.goals) && d.goals.every(x => x && typeof x === 'object')))
     && (d.adjustments === undefined || (Array.isArray(d.adjustments) && d.adjustments.every(x => x && isFinite(x.delta) && typeof x.date === 'string')));
   if (!ok) return 'This does not look like a MIZaneya backup.';
   data = migrate(d); if (typeof data.accent !== 'string') data.accent = '#0f9d8a';
@@ -1694,7 +2012,7 @@ function renderSettings() {
         h('input', { class:'grow', value:a.name, 'aria-label':'Account name', onchange: e => { a.name = e.target.value.trim() || a.name; save(); } }),
         h('button', { class:'icon-btn danger', title:'Delete', 'aria-label':'Delete account', onclick: () => {
           const used = data.expenses.some(x => x.acct === a.id) || data.income.some(x => x.acct === a.id) || data.transfers.some(x => x.from === a.id || x.to === a.id)
-            || data.adjustments.some(x => x.acct === a.id) || data.streams.some(x => x.acct === a.id) || data.contribs.some(x => x.acct === a.id) || data.investments.some(x => x.acct === a.id);
+            || data.adjustments.some(x => x.acct === a.id) || data.streams.some(x => x.acct === a.id) || data.contribs.some(x => x.acct === a.id) || goalDeps(data).some(x => x.acct === a.id) || data.investments.some(x => x.acct === a.id);
           if (data.accounts.length < 2) accMsg = 'Keep at least one account.';
           else if (a.id === data.defaultAcct) accMsg = 'Cannot delete "' + a.name + '": it is the default. Pick another default first.';
           else if (used) accMsg = 'Cannot delete "' + a.name + '": it has transactions or an income stream uses it.';
@@ -2691,7 +3009,7 @@ function mascotFacts(d, t) {
   if (first && !mine.some(x => x.date === t && disc(x))) for (let i = 1; i <= 30; i++) { const day = addDays(t, -i); if (day < first || mine.some(x => x.date === day && disc(x))) break; streak++; }
   const eat = d.cats.find(c => c.name === 'Eating Out'), eatN = eat ? d.expenses.filter(x => x.cat === eat.id && x.date >= addDays(t, -6) && x.date <= t).length : 0;
   const soonCost = sum(evOccIn(d, t, addDays(t, 3), e => e.kind === 'cost').filter(x => x.date >= p.start && x.date <= p.end).map(x => ({ amt:x.e.amt }))); // so an event is not compared with a "safe" amount it already shrank
-  const inc = incomeOf(d, t), safe = inc > 0 ? safeToSpend(inc, sum(exp), daysLeft(p, t), pendingObligations(d, t, p.end, p.start) - soonCost) : 0;
+  const inc = incomeOf(d, t), safe = inc > 0 ? safeToSpend(inc, sum(exp), daysLeft(p, t), pendingObligations(d, t, p.end, p.start) - soonCost + goalSetAside(d, p)) : 0;
   return { p, exp, by, over, near, last, gap:last ? daysBetween(last, t) : 0, streak, eatN, inc, safe, y:addDays(t, -1) };
 }
 function situationCodes(d, t, f) { // which situations apply today, most specific first
@@ -2774,6 +3092,9 @@ function bubbleCandidates(d, t, skipTips) { // every message that could be said 
   // money other people owe the user: a plain, kind nudge only once it is 7+ days past its date, at most once per item per 7 days, never a joke
   openOwed(d).filter(o => owedLate(o, t) >= 7 && !(d.mascot.owedHistory || []).some(x => x.id === o.id && daysBetween(x.date, t) < 7)).slice(0, 1)
     .forEach(o => add('nudge:owed:' + o.id + ':' + t, 'nudge', clip(o.who, 18) + "'s " + fmt(o.amt) + ' was due on ' + dayLong(o.date) + '. A friendly reminder may help.', { owedId:o.id }));
+  // a gentle, at most weekly, note about a jar that has fallen behind its plan (never red, never shaming)
+  if (modOf(d, 'goals')) (d.goals || []).filter(g => !g.closedAt && goalPlan(g, t).status === 'behind' && !(g.behindAt && daysBetween(g.behindAt, t) < 7)).slice(0, 1)
+    .forEach(g => add('nudge:jar:' + g.id + ':' + t, 'nudge', clip(g.name, 22) + ' is a little behind its plan. A small top-up this week would help it catch up.', { goalId:g.id }));
   if (!hasData) add('welcome', 'tip', 'Welcome. Log your first expense on the Add tab and I shall keep a dignified eye on things.');
   // 6. a tip that fits
   if (TIPS_ENABLED) { const codes = situationCodes(d, t, f), tip = pickTip(d, codes, t, null, skipTips);
@@ -2786,7 +3107,7 @@ function pickBubble(d, t) { // one automatic bubble per day; never the same tone
   const skipTips = new Set([...recent].filter(x => x.startsWith('tip:')).map(x => x.slice(4)));
   return bubbleCandidates(d, t, skipTips).find(c => c.tone !== m.lastTone && !recent.has(c.id)) || null;
 }
-function recordBubble(d, b, t) { const m = d.mascot; m.lastBubbleDate = t; m.lastTone = b.tone; m.history.push({ id:b.id, date:t }); m.history = m.history.slice(-120); if (b.tipId) markTip(d, b.tipId); if (b.owedId) { m.owedHistory.push({ id:b.owedId, date:t }); m.owedHistory = m.owedHistory.slice(-120); } }
+function recordBubble(d, b, t) { const m = d.mascot; m.lastBubbleDate = t; m.lastTone = b.tone; m.history.push({ id:b.id, date:t }); m.history = m.history.slice(-120); if (b.tipId) markTip(d, b.tipId); if (b.goalId) { const g = goalFind(d, b.goalId); if (g) g.behindAt = t; } if (b.owedId) { m.owedHistory.push({ id:b.owedId, date:t }); m.owedHistory = m.owedHistory.slice(-120); } }
 
 // ---------- OVERDRAFT FORECAST: pure logic. Based ONLY on scheduled bills, installments, planned costs and paydays (no everyday spending, no undone income events) ----------
 const bufferOf = d => +d.buffer > 0 ? +d.buffer : 0;
@@ -2901,7 +3222,7 @@ const baronCalm = () => BA.forceCalm || matchMedia('(prefers-reduced-motion: red
 const tabNow = () => (document.querySelector('section.on') || {}).id || 'add';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const HELP = { add:['Type the amount, pick a category, then tap Save. Choose an account chip if you use more than one.', 'Log it right after paying. Two seconds now beats a fuzzy guess later.'],
-  month:['This is your month at a glance: what is left, your safe amount to spend today, and how each budget is doing.', 'Set a budget on your two or three biggest categories first. They give the most control.'],
+  month:['This is your month at a glance: what is left, your safe amount to spend today, and how each budget is doing. Your saving jars sit further down.', 'Set a budget on your two or three biggest categories first. They give the most control.'],
   invest:['Invest tracks money you put into funds, stocks, gold and more, with a plan for future installments.', 'Set up a plan that runs by itself, so investing becomes a routine instead of a decision.'],
   plan:['Plan holds your bills, events and installments. Tick an item when it is done and it becomes a record.', 'Type or dictate into Quick add, for example: Electricity 450 monthly.'],
   settings:['Budgets, income streams, accounts, appearance and backup all live here.', 'Export a backup once a month. It takes ten seconds and protects everything.'] };
@@ -3338,7 +3659,15 @@ const KB_ROWS = [
   ['accent_colour', 'Settings and data', 'How do I change the app colour?', 'colour swatch palette change purple blue green', 'change colour|accent colour',
     'In Settings, open Accent colour and tap a swatch. The buttons, charts and highlights take that colour straight away.', 'accent', 'dark_mode'],
   ['holds', 'Settings and data', 'How do I hide parts I do not use?', 'holds setup modules hide turn off bills investments owed events holidays features', 'what mizaneya holds|hide a feature|turn off investments',
-    'In Settings, What MIZaneya holds lets you switch parts on or off: Bills, Investments, Owed to me, Events and Holidays. Hidden parts keep their data and still count in your totals.', 'holds', 'setup_name'],
+    'In Settings, What MIZaneya holds lets you switch parts on or off: Bills, Investments, Owed to me, Events, Holidays and Saving jars. Hidden parts keep their data and still count in your totals.', 'holds', 'setup_name'],
+  ['jars', 'Saving jars', 'What are saving jars?', 'jar jars saving goal goals target trip car device save toward', 'saving jar|saving jars|savings goal|what is a jar',
+    'A saving jar is a goal with a target, like a trip, a car or a new phone. Put money in and the jar fills up. You can add a deadline and I will work out what to save each month. It is on the Month tab, under Saving jars.', 'jars', 'jars_add jars_plan'],
+  ['jars_add', 'Saving jars', 'How do I add money to a jar?', 'add put deposit money jar amount save withdraw', 'add money to a jar|put money in a jar|take money out of a jar',
+    'On the Month tab, tap a jar, type the amount, choose the account it comes from and tap Add to jar. The amount is yours to edit. The money leaves that account but it is not an expense, and Safe to spend treats it as set aside. Take money out brings it back.', 'jars', 'jars jars_plan'],
+  ['jars_plan', 'Saving jars', 'How does the jar plan work?', 'plan deadline monthly month behind ahead track needed tips', 'jar plan|how much to save|save each month',
+    'Give a jar a deadline and it shows how much to save a month, and whether you are ahead, on track or a little behind. With no deadline it shows when you would finish at your pace, and offers 6, 12 or 18 month finish lines.', 'jars', 'jars_catchup jars_add'],
+  ['jars_catchup', 'Saving jars', 'What does catch up mean?', 'catch up spread behind shortfall gap extra', 'catch up|spread it',
+    'If you saved less than planned, you choose. Spread it divides what is left evenly over the months that remain. Catch up adds the shortfall to your next amount, then returns to the usual monthly figure. Either way you can type any amount.', 'jars', 'jars_plan'],
   ['setup_name', 'Settings and data', 'How do I change my name or run setup again?', 'name setup again redo first welcome', 'change my name|run setup',
     'In Settings, What MIZaneya holds, type your name in Your name, or tap Run setup again to repeat the first-run choices. Your data stays as it is.', 'holds', 'holds'],
   ['currency_lang', 'Settings and data', 'Can I use other currencies or Arabic?', 'currency dollar euro arabic language usd translate', 'other currency|other currencies',
@@ -3395,8 +3724,8 @@ function askData(d, t, q, Q) {
   const T = new Set(Q.all), hs = (...ws) => ws.some(w => T.has(KB_SYN[kbStem(w)] || kbStem(w)));
   const p = periodFor(t, d.startDay), per = (a, b) => dayName(a) + ' to ' + dayName(b);
   if (T.has('safespend') || (hs('much') && hs('can', 'could') && hs('spend'))) {
-    const inc = incomeOf(d, t), spent = sum(inPeriod(d.expenses, p)), left = daysLeft(p, t), pend = pendingObligations(d, t, p.end, p.start), safe = safeToSpend(inc, spent, left, pend);
-    return { text:inc > 0 ? 'Safe to spend today is ' + (safe < 0 ? '-' : '') + fmt(Math.abs(safe)) + '. That is your expected income of ' + fmt(inc) + ', minus ' + fmt(spent) + ' spent' + (pend > 0 ? ' and ' + fmt(pend) + ' of bills and installments still due' : '') + ', shared over ' + left + (left === 1 ? ' day' : ' days') + ' left.' : 'I cannot work out a safe amount yet, because no monthly income is set. Add one in Settings, Income streams.', show:'safe', rel:['safe_spend'], num:safe };
+    const inc = incomeOf(d, t), spent = sum(inPeriod(d.expenses, p)), left = daysLeft(p, t), pend = pendingObligations(d, t, p.end, p.start), safe = safeToSpend(inc, spent, left, pend + goalSetAside(d, p));
+    return { text:inc > 0 ? 'Safe to spend today is ' + (safe < 0 ? '-' : '') + fmt(Math.abs(safe)) + '. That is your expected income of ' + fmt(inc) + ', minus ' + fmt(spent) + ' spent' + (pend > 0 ? ' and ' + fmt(pend) + ' of bills and installments still due' : '') + (goalSetAside(d, p) > 0 ? ' and ' + fmt(goalSetAside(d, p)) + ' set aside in saving jars' : '') + ', shared over ' + left + (left === 1 ? ' day' : ' days') + ' left.' : 'I cannot work out a safe amount yet, because no monthly income is set. Add one in Settings, Income streams.', show:'safe', rel:['safe_spend'], num:safe };
   }
   if (hs('ow') && hs('what', 'who', 'much', 'anyone', 'people', 'someone', 'everyone', 'total') && !hs('add')) {
     const o = openOwed(d), tot = sum(o);
@@ -3454,7 +3783,7 @@ const SHOW = { // key: [tab, line Baron says, what to say if the element is not 
   fee:['add', 'The InstaPay chip adds the fee to this same expense.', 'The InstaPay chip appears under the amount once the fee option is on, in Settings, Transfer fee (InstaPay).'],
   accts:['add', 'Tap the account you paid from.', 'Account chips appear on the Add tab once you have two or more accounts.'], recent:['add', 'Tap any row here to edit or delete it.'], save:['add', 'Save expense stores it. Nothing is kept until you press it.'], inbox:['add', 'Import inbox: items from your Shortcuts wait here for your review.'],
   ring:['month', 'This ring shows how much of your expected income is used.', 'The ring and Safe to spend appear on the Month tab once you log an expense.'], safe:['month', 'Safe to spend today: what is left each day after bills.', 'Safe to spend appears on the Month tab once you log an expense.'],
-  budgets:['month', 'Each budget shows On track, Close or Over.', 'Budgets appear on the Month tab once you log an expense.'], acctstrip:['month', 'Your accounts and their balances.'],
+  budgets:['month', 'Each budget shows On track, Close or Over.', 'Budgets appear on the Month tab once you log an expense.'], acctstrip:['month', 'Your accounts and their balances.'], jars:['month', 'Your saving jars live here. Tap one to add money.', 'Saving jars appear on the Month tab. Turn them on in Settings, What MIZaneya holds.'],
   transfer:['month', 'Transfer moves money between your accounts.', 'Transfer appears next to Accounts once you have two accounts.'], warn:['month', 'This banner appears when an account is projected to run short.', 'No projection warning right now. If an account is expected to run short, a banner appears at the top of the Month tab.'],
   wentcard:['month', 'Where it went splits spending by category.', 'This card appears on the Month tab after you log some spending.'],
   investhero:['invest', 'Invested so far, total put in, and realised profit or loss.', 'The Invest tab is switched off. Turn it on in Settings, What MIZaneya holds.'], cashout:['invest', 'Tap Withdraw / cash out on the investment.', 'Add an investment first. Each investment card gets a Withdraw / cash out button.'],
@@ -3468,7 +3797,7 @@ const SHOW = { // key: [tab, line Baron says, what to say if the element is not 
 const hHead = (tab, text, mine) => { const hd = [...document.querySelectorAll('#' + tab + ' h2.sec')].find(x => x.textContent.trim().startsWith(text)); return hd ? (mine ? hd.parentElement : hd.closest('.card') || hd.parentElement) : null; };
 const hBtn = (tab, re, sel) => [...document.querySelectorAll('#' + tab + ' ' + (sel || 'button'))].find(b => re.test(b.textContent));
 const HELP_FIND = { amount:() => document.querySelector('#add .amt'), cats:() => $('chips'), note:() => document.querySelector('#add .meta'), fee:() => $('feebox'), accts:() => $('accts'), recent:() => $('recent'), save:() => $('saveBtn'), inbox:() => $('inboxcard'),
-  ring:() => document.querySelector('#month .ringbox'), safe:() => document.querySelector('#month .hero .safe'), budgets:() => hHead('month', 'Budgets'), acctstrip:() => document.querySelector('#month .strip'), transfer:() => hBtn('month', /Transfer/, 'button.link'), warn:() => $('warnbar'), wentcard:() => hHead('month', 'Where it went'),
+  ring:() => document.querySelector('#month .ringbox'), safe:() => document.querySelector('#month .hero .safe'), budgets:() => hHead('month', 'Budgets'), acctstrip:() => document.querySelector('#month .strip'), jars:() => hHead('month', 'Saving jars'), transfer:() => hBtn('month', /Transfer/, 'button.link'), warn:() => $('warnbar'), wentcard:() => hHead('month', 'Where it went'),
   investhero:() => document.querySelector('#invest .hero'), cashout:() => hBtn('invest', /cash out/i, '.hold button'), cashflow:() => hHead('invest', 'Cashflow ahead'), newinv:() => hBtn('invest', /New investment/), holdings:() => hHead('invest', 'Holdings', true),
   quickadd:() => hHead('plan', 'Quick add'), calview:() => document.querySelector('#plan .seg'), duesoon:() => hHead('plan', 'Due soon'), bills:() => hHead('plan', 'Bills'), events:() => hHead('plan', 'Events'), owed:() => hHead('plan', 'Owed to you'),
   shortcuts:() => hHead('settings', 'iPhone Shortcuts'), backup:() => hHead('settings', 'Backup'), holds:() => hHead('settings', 'What MIZaneya holds'), quiet:() => { const c = hHead('settings', 'Baron Penny'); return c && c.querySelector('.togg'); },
@@ -3593,7 +3922,7 @@ function warnBanner() {
 }
 
 // ---------- setup with live preview, and the "what MIZaneya holds" toggles ----------
-const MODS = [['expenses', 'Expenses', 'plus', 'Always on'], ['bills', 'Bills', 'wallet', 'Rent, subscriptions, due dates'], ['invest', 'Investments', 'trend', 'Installments and funds'], ['owed', 'Owed to me', 'swap', 'Money others owe you'], ['events', 'Events', 'cal', 'Trips, gigs, one-offs'], ['holidays', 'Holidays', 'sparkle', 'Egyptian occasions']];
+const MODS = [['expenses', 'Expenses', 'plus', 'Always on'], ['bills', 'Bills', 'wallet', 'Rent, subscriptions, due dates'], ['invest', 'Investments', 'trend', 'Installments and funds'], ['owed', 'Owed to me', 'swap', 'Money others owe you'], ['events', 'Events', 'cal', 'Trips, gigs, one-offs'], ['holidays', 'Holidays', 'sparkle', 'Egyptian occasions'], ['goals', 'Saving jars', 'bank', 'Trips, a car, a device']];
 function flipSiblings(cont, change) { // siblings slide to fill a gap (or make room) using transform only
   const kids = [...cont.children], first = new Map(kids.map(e => [e, e.getBoundingClientRect()])); change();
   if (!motionOk()) return;
@@ -3674,7 +4003,7 @@ function applyCatFlags(d, want) { // only the active flags change; the last acti
   d.cats.forEach(c => { if (want[c.id] === false) setCatActive(d, c.id, false); else if (want[c.id] === true) setCatActive(d, c.id, true); });
 }
 // The stage board: one tile per part of the app, absolutely placed in slots. A FLIP pass slides the rest when one flies in or out
-const SU_ORDER = ['head', 'month', 'bills', 'invest', 'owed', 'events', 'holidays', 'cats', 'accts'], SU_WIDE = { head:30, month:88, accts:52 }, SU_BW = 300, SU_BH = 470, SU_RAIL = [['add', 'plus'], ['month', 'chart'], ['invest', 'trend'], ['plan', 'cal'], ['settings', 'sliders']];
+const SU_ORDER = ['head', 'month', 'bills', 'invest', 'owed', 'events', 'holidays', 'goals', 'cats', 'accts'], SU_WIDE = { head:30, month:88, accts:52 }, SU_BW = 300, SU_BH = 562, SU_RAIL = [['add', 'plus'], ['month', 'chart'], ['invest', 'trend'], ['plan', 'cal'], ['settings', 'sliders']];
 function suSlots(keys) { // pure: stable order, wide tiles on their own row, half tiles two per row, no gaps
   const out = {}; let y = 0, col = 0;
   SU_ORDER.filter(k => keys.includes(k)).forEach(k => { const w = SU_WIDE[k];
@@ -3687,7 +4016,7 @@ function suDonut(ids, flags) { // pure: one slice per category (length out of 10
   const on = ids.filter(id => flags[id] !== false), wt = id => SU_W[ids.indexOf(id) % SU_W.length], tot = on.reduce((s, id) => s + wt(id), 0); let off = 0;
   return ids.map(id => { if (flags[id] === false || !tot) return { id, len:0, off }; const len = wt(id) / tot * 100, r = { id, len:Math.max(0, len - 1.2), off }; off += len; return r; });
 }
-const SU_FSPEC = { bills:['l', .12, -8, .85], owed:['l', .5, 6, .85], holidays:['l', .9, -5, .72], invest:['r', .2, 7, .85], events:['r', .6, -7, .85], cats:['r', .96, 5, .72], accts:['t', .45, -3, .8] }, SU_LOOPS = 5; // where each unchosen tile floats: side of the board, position along it, tilt, size (smaller = farther away)
+const SU_FSPEC = { bills:['l', .12, -8, .85], owed:['l', .5, 6, .85], holidays:['l', .9, -5, .72], invest:['r', .2, 7, .85], events:['r', .6, -7, .85], goals:['r', .8, -5, .8], cats:['r', .97, 5, .72], accts:['t', .45, -3, .8] }, SU_LOOPS = 5; // where each unchosen tile floats: side of the board, position along it, tilt, size (smaller = farther away)
 function suFloatSpots(m) { // pure: spots in the stage OUTSIDE the board, off its left, right and top edges (partly cropped by the screen), never over its middle. m = free margins around the board in board units
   const B = { x:-56, y:0, w:SU_BW + 56, h:SU_BH }, out = {}, f = .14, push = v => Math.max(0, Math.min(30, (v || 0) * .25)); m = m || {};
   Object.entries(SU_FSPEC).forEach(([k, [side, along, r, sc]]) => { const w = SU_WIDE[k] ? SU_BW : 144, hh = SU_WIDE[k] || 80, vw = w * sc, vh = hh * sc; let cx, cy; // the visual centre; only 14% of the tile reaches into the board
@@ -3722,6 +4051,7 @@ function setupPreview(o) { // o.motion forces the motion path on or off and o.dr
     owed:'<div class="tt">Owed to me</div><div class="bg">EGP 1,200</div><div class="sm">from 2 people</div>',
     events:'<div class="tt">Events</div><div class="dots">' + dots + '</div>',
     holidays:'<div class="tt">Holidays</div><svg viewBox="0 0 40 30" width="36" height="26"><path d="M8 4v22" stroke="var(--tm)" stroke-width="2" stroke-linecap="round"/><path d="M8 5c8-4 12 4 22 0v12c-10 4-14-4-22 0z" fill="var(--ba)"/></svg><div class="sm">Eid in 12 days</div>',
+    goals:'<div class="tt">Saving jars</div><div class="cd"><svg viewBox="0 0 30 36" width="26" height="31" aria-hidden="true"><path d="M7 9h16v21a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z" fill="none" stroke="var(--tm)" stroke-width="1.6"/><path d="M8 20h14v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2z" fill="var(--ba)" opacity=".85"/><rect x="6" y="5" width="18" height="4" rx="1.5" fill="var(--tm)"/><circle cx="12" cy="29" r="2" fill="#f2c94c"/><circle cx="18" cy="28" r="2" fill="#f2c94c"/></svg><div><div class="bg">36%</div><div class="sm">Trip to Dahab</div></div></div>',
     cats:'<div class="tt">Categories</div><div class="cd">' + donut + '<div class="sm">spending split</div></div>',
     accts:'<div class="ac3"><div class="ac"><b>2,300</b><small>Cash</small></div><div class="ac"><b>6,100</b><small>Bank</small></div><div class="ac"><b>12,500</b><small>Savings</small></div></div>' };
   SU_ORDER.forEach(k => { const w = SU_WIDE[k], t = h('div', { class:'tl' + (k === 'head' ? ' hd' : ' ex'), 'data-k':k, style:'width:' + (w ? SU_BW : 144) + 'px;height:' + (w || 80) + 'px' }), tw = h('div', { class:'tw', style:'width:' + (w ? SU_BW : 144) + 'px;height:' + (w || 80) + 'px' }, t); t.innerHTML = body[k]; t.hidden = true; tiles[k] = t; wraps[k] = tw; main.append(tw); });
@@ -4395,7 +4725,7 @@ if (location.hash === '#test') {
   const dsv2 = data; try { data = lb; txOpen('exp', le.id); const ro = $('txsheet'); eq([!!ro, ro && /Created from Rent/.test(ro.textContent), ro && !/Delete/.test(ro.textContent), ro && !/Save/.test(ro.textContent)], [true, true, true, true], 'a linked expense opens read-only with no Save or Delete'); } finally { txClose(); data = dsv2; }
   }
   { // Task 10: modules, first-run flag, name, motion switch, milestones
-    const ALLON = { expenses:true, bills:true, invest:true, owed:true, events:true, holidays:true }, JS10 = x => JSON.stringify(x);
+    const ALLON = { expenses:true, bills:true, invest:true, owed:true, events:true, holidays:true, goals:true }, JS10 = x => JSON.stringify(x);
     const fresh = migrate(defaults()); eq([fresh.modules, fresh.setupDone, fresh.name, fresh.milestones], [ALLON, false, '', { done:[], queued:[], lastMonth:'' }], 'a new data set: every module on, not set up yet, no name, no milestones');
     const old = migrate({ startDay:1, accent:'#0f9d8a', cats:defaults().cats, expenses:[{ id:'x1', amt:50, cat:'c1', acct:'a1', date:'2026-06-01', note:'' }], income:[], streams:[] });
     eq([old.setupDone, old.modules, old.milestones.done], [true, ALLON, ['first_expense']], 'existing data counts as set up, keeps every module on, and is not celebrated retroactively');
@@ -4455,26 +4785,82 @@ if (location.hash === '#test') {
   }
   { // Task 13: flying-tiles setup stage
     const sl = suSlots(SU_ORDER), srt = o => Object.entries(o).sort((a, b) => a[1].y - b[1].y || a[1].x - b[1].x).map(e => e[0]);
-    eq([Object.keys(sl).length, sl.head.y, sl.month.y, sl.bills.x, sl.invest.x, sl.owed.y, sl.accts.y, srt(sl)], [9, 0, 42, 0, 156, 234, 418, SU_ORDER], 'slots: nine tiles, two columns, stable order, the wide accounts tile last');
+    eq([Object.keys(sl).length, sl.head.y, sl.month.y, sl.bills.x, sl.invest.x, sl.owed.y, sl.accts.y, srt(sl)], [10, 0, 42, 0, 156, 234, 510, SU_ORDER], 'slots: ten tiles, two columns, stable order, the wide accounts tile last');
     const nb = suSlots(SU_ORDER.filter(k => k !== 'invest')); eq([srt(nb), nb.owed.x, nb.owed.y, nb.accts.y, suSlots(['month', 'cats']).cats.y], [SU_ORDER.filter(k => k !== 'invest'), 156, 142, 418, 100], 'removing a tile closes the gap and keeps the order');
     eq(MODS.map(m => m[0]).filter(k => k !== 'expenses').every(k => SU_ORDER.includes(k)), true, 'every switchable module has a board tile');
     const pm = setupPreview({ motion:true, dry:true }), pn = setupPreview({ motion:false }), md = { bills:false, invest:false };
     eq(pm.keys(md), SU_ORDER.filter(k => k !== 'bills' && k !== 'invest'), 'module toggles map to the same tiles as before; expenses, month, categories and accounts are always on');
     pm.apply({}, 'now'); pn.apply({}, 'now'); const n0 = pm.anims; pm.apply(md); pn.apply(md);
-    eq([JSON.stringify(pm.slots()) === JSON.stringify(pn.slots()), pm.anims > n0, pn.anims, Object.keys(pn.slots()).length, JSON.stringify(pn.slots()) === JSON.stringify(Object.fromEntries(Object.entries(suSlots(pn.keys(md))).map(([k, s]) => [k, { x:s.x, y:s.y }])))], [true, true, 0, 7, true], 'the motion-free path lands on the same slots and schedules no animation');
+    eq([JSON.stringify(pm.slots()) === JSON.stringify(pn.slots()), pm.anims > n0, pn.anims, Object.keys(pn.slots()).length, JSON.stringify(pn.slots()) === JSON.stringify(Object.fromEntries(Object.entries(suSlots(pn.keys(md))).map(([k, s]) => [k, { x:s.x, y:s.y }])))], [true, true, 0, 8, true], 'the motion-free path lands on the same slots and schedules no animation');
     eq([suGreeting(''), suGreeting('Sara')], ['Hi there', 'Hi, Sara'], 'the board greets by name, live');
     const ids = ['a', 'b', 'c'], d0 = suDonut(ids, {}), d1 = suDonut(ids, { b:false }); eq([d0.every(x => x.len > 0), d1[1].len, Math.round(d1.reduce((s, x) => s + x.len, 0) + 2.4)], [true, 0, 100], 'the donut slices follow the chosen categories');
-    const qv = data.mascot.quiet; data.mascot.quiet = true; eq([suFloats(['head', 'month']).filter(f => f.loop).length, suFloats(['head', 'month']).length, motionOk()], [0, 7, false], 'floating tiles sit still without motion (Quiet, reduced motion, self-check)'); data.mascot.quiet = qv;
+    const qv = data.mascot.quiet; data.mascot.quiet = true; eq([suFloats(['head', 'month']).filter(f => f.loop).length, suFloats(['head', 'month']).length, motionOk()], [0, 8, false], 'floating tiles sit still without motion (Quiet, reduced motion, self-check)'); data.mascot.quiet = qv;
     eq([suFloats(['head', 'month'], true).filter(f => f.loop).length, suFloats(SU_ORDER, true).length, suFloats(['head', 'month', 'bills'], true).map(f => f.k).includes('bills')], [SU_LOOPS, 0, false], 'at most five tiles drift; a tile in its slot does not float');
     const fd = suDefaults(data, false), rd = suDefaults(data, true), oid13 = otherCatId(data);
     eq([Object.keys(fd.mods).filter(k => k !== 'expenses').every(k => fd.mods[k] === false), fd.mods.expenses, Object.keys(fd.cats).filter(id => fd.cats[id]), JSON.stringify(rd.mods) === JSON.stringify(data.modules), Object.keys(rd.cats).every(id => rd.cats[id] === catOn(data.cats.find(c => c.id === id)))], [true, true, [oid13], true, true], 'first run starts unselected (Expenses and Other stay on); run again shows the current choices');
     const pc = setupPreview({ motion:true, dry:true }), pc2 = setupPreview({ motion:false }); pc.apply({}, 'now'); pc2.apply({}, 'now'); const m0 = pc.anims;
-    pc.apply({ bills:true, invest:false, owed:false, events:false, holidays:false }, 'x', { cats:false, accts:false }); pc2.apply({ bills:true, invest:false, owed:false, events:false, holidays:false }, 'x', { cats:false, accts:false });
+    pc.apply({ bills:true, invest:false, owed:false, events:false, holidays:false, goals:false }, 'x', { cats:false, accts:false }); pc2.apply({ bills:true, invest:false, owed:false, events:false, holidays:false, goals:false }, 'x', { cats:false, accts:false });
     eq([Object.keys(pc2.slots()), JSON.stringify(pc.slots()) === JSON.stringify(pc2.slots()), pc.anims > m0, pc2.anims], [['head', 'month', 'bills'], true, true, 0], 'choosing a tile moves only it into the board; the motion-free path lands on the same slots with no animation');
     const lay = { phone:{ l:93, r:93, t:59 }, wide:{ l:60, r:60, t:60 }, none:{} }, ovl = Object.fromEntries(Object.entries(lay).map(([n, m]) => [n, Math.max(...Object.values(suFloatSpots(m)).map(suOverlap))]));
-    eq([ovl.phone <= .25, ovl.wide <= .25, ovl.none <= .25, Object.keys(suFloatSpots({})).length, Object.values(suFloatSpots({})).every(s => s.s < 1 && s.o < 1)], [true, true, true, 7, true], 'floating tiles stay outside the board (at most 25% overlap), smaller and dimmer than the tiles on it');
-    eq(MODS.length, 6, 'six module tiles'); eq(TIPS_ENABLED, false, 'the expert tip library is dormant');
+    eq([ovl.phone <= .25, ovl.wide <= .25, ovl.none <= .25, Object.keys(suFloatSpots({})).length, Object.values(suFloatSpots({})).every(s => s.s < 1 && s.o < 1)], [true, true, true, 8, true], 'floating tiles stay outside the board (at most 25% overlap), smaller and dimmer than the tiles on it');
+    eq(MODS.length, 7, 'seven module tiles (the last is Saving jars)'); eq(TIPS_ENABLED, false, 'the expert tip library is dormant');
     eq([!$('setup'), pm.anims >= 0], [true, true], 'the stage preview built in the self-check never reaches the page');
+    { // Task 17: saving jars
+      const mk = o => Object.assign({ id:'g1', name:'Trip', kind:'trip', icon:'✈️', color:'#2f80ed', target:100000, deadline:'2026-11-01', created:'2026-01-01', planMode:'spread', ms:[], behindAt:'', closedAt:null, deposits:[] }, o), dp = (amt, date, acct) => ({ id:uid(), date:date || '2026-01-02', amt, acct:acct || '', note:'', ts:0 });
+      let p = goalPlan(mk(), '2026-01-01'); eq([p.status, p.monthsLeft, p.perMonthNeeded, p.suggestedNext, p.pct, p.remaining, p.hasDeadline], ['on_track', 10, 10000, 10000, 0, 100000, true], 'jars: 100K in 10 months with nothing saved means 10,000 a month');
+      p = goalPlan(mk({ deposits:[dp(7000)] }), '2026-02-01'); eq([p.status, p.gap, p.catchUp, Math.abs(p.spread - 10333) <= 50, p.perMonthNeeded, p.suggestedNext === p.spread, p.monthsLeft, p.expectedByNow], ['behind', 3000, 13000, true, 10000, true, 9, 10000], 'jars: 7K after month one is behind by 3,000: catch up 13,000 or spread about 10,333 (to the nearest 50)');
+      p = goalPlan(mk({ planMode:'catch', deposits:[dp(7000)] }), '2026-02-01'); eq(p.suggestedNext, 13000, 'jars: the catch-up choice suggests 13,000 next');
+      p = goalPlan(mk({ deposits:[dp(25000)] }), '2026-02-01'); eq([p.status, p.suggestedNext, p.gap, p.catchUp <= p.remaining], ['ahead', 8350, 0, true], 'jars: ahead of plan lowers the monthly need');
+      p = goalPlan(mk({ deposits:[dp(100000)] }), '2026-03-01'); eq([p.status, p.pct, p.remaining, p.suggestedNext], ['done', 100, 0, null], 'jars: reaching the target is done');
+      p = goalPlan(mk({ deposits:[dp(5000)] }), '2026-12-01'); eq([p.status, p.monthsLeft, p.suggestedNext, p.remaining], ['overdue', 0, 95000, 95000], 'jars: a passed deadline is overdue, suggests the rest, and has 0 months left');
+      p = goalPlan(mk({ deadline:null, deposits:[dp(10000)] }), '2026-03-02'); eq([p.status, p.hasDeadline, p.suggestedNext, !!p.projectedFinish && p.projectedFinish > '2026-03-02'], ['open', false, null, true], 'jars: no deadline projects a finish date at the current pace');
+      eq(goalPlan(mk({ deadline:null }), '2026-03-02').projectedFinish, null, 'jars: nothing saved means no projection');
+      p = goalPlan(mk({ target:1000, deadline:'2026-04-01' }), '2026-01-01'); eq([p.perMonthNeeded, p.monthsLeft], [350, 3], 'jars: amounts round to the nearest 50');
+      p = goalPlan(mk({ deadline:'2026-01-15' }), '2026-01-10'); eq([p.monthsLeft, p.status], [1, 'on_track'], 'jars: just before the deadline there is still one month');
+      const grid = []; ['2026-01-01', '2026-03-15', '2026-11-01', '2027-02-01'].forEach(td => [0, 3000, 55000, 99999, 120000].forEach(sv => { const q = goalPlan(mk({ deposits:sv ? [dp(sv)] : [] }), td); grid.push(q.remaining, q.gap, q.spread, q.catchUp, q.perMonthNeeded, q.pct, q.monthsLeft, q.suggestedNext || 0); }));
+      eq(grid.every(v => v >= 0 && isFinite(v)), true, 'jars: no plan number is ever negative');
+      const tp1 = goalTips(mk(), goalPlan(mk(), '2026-01-01'), { income:15000, top:{ name:'Eating Out', v:4000 } }, 3), tp2 = goalTips(mk(), goalPlan(mk(), '2026-01-01'), { income:15000, top:{ name:'Eating Out', v:4000 } }, 3);
+      eq([JSON.stringify(tp1) === JSON.stringify(tp2), tp1.length, goalTips(mk(), goalPlan(mk(), '2026-01-01'), { income:15000 }, 4).length <= 3, goalTips(mk(), goalPlan(mk(), '2026-01-01'), { income:15000 }, 0).map(x => x.id).join() !== goalTips(mk(), goalPlan(mk(), '2026-01-01'), { income:15000 }, 1).map(x => x.id).join()], [true, 3, true, true], 'jars: tips are deterministic, 2 to 3, and rotate with the seed');
+      eq([goalTips(mk(), goalPlan(mk(), '2026-01-01'), { income:15000 }, 0)[0].id, goalTips(mk(), goalPlan(mk(), '2026-01-01'), { income:15000 }, 0).some(x => x.id === 'heavy'), goalTips(mk({ deposits:[dp(100000)] }), goalPlan(mk({ deposits:[dp(100000)] }), '2026-01-05'), {}, 0).length], ['heavy', true, 0], 'jars: a soft warning comes first when the plan is over half the income; no tips once done');
+      eq(goalTips(mk({ kind:'car' }), goalPlan(mk(), '2026-01-01'), {}, 0).concat(goalTips(mk({ kind:'car' }), goalPlan(mk(), '2026-01-01'), {}, 1), goalTips(mk({ kind:'car' }), goalPlan(mk(), '2026-01-01'), {}, 2)).some(x => x.id === 'down'), true, 'jars: car jars get the down payment tip');
+      // money: deposits, withdrawals, undo, the totals they must not touch
+      const D = migrate(defaults()); D.accounts[0].start = 5000; D.accounts.push({ id:'a2', name:'Bank', type:'debit', start:0, limit:0, hue:150 });
+      const cr = goalSaveForm(D, { name:'Trip', kind:'trip', icon:'✈️', color:'#2f80ed', target:'100000', deadline:'2026-11-01', start:'500' }, '2026-01-01'); const gid = cr.g.id, bal = a => balanceOf(D.accounts.find(k => k.id === a), D);
+      eq([!cr.err, D.goals.length, goalSaved(cr.g), bal('a1'), cr.g.created], [true, 1, 500, 5000, '2026-01-01'], 'jars: the starting amount is tracked without touching any account');
+      const d1 = goalAddDeposit(D, gid, { amt:'3000', acct:'a1', date:'2026-01-10' }); eq([!d1.err, bal('a1'), goalSaved(cr.g)], [true, 2000, 3500], 'jars: a deposit leaves the account');
+      const w1 = goalAddDeposit(D, gid, { amt:1000, acct:'a2', date:'2026-01-11', out:true }); eq([!w1.err, bal('a1'), bal('a2'), goalSaved(cr.g)], [true, 2000, 1000, 2500], 'jars: a withdrawal puts the money back into the chosen account');
+      eq([goalAddDeposit(D, gid, { amt:99999, acct:'a1', out:true }).err, goalAddDeposit(D, gid, { amt:'abc', acct:'a1' }).err, goalAddDeposit(D, gid, { amt:5, acct:'zz' }).err, goalAddDeposit(D, 'nope', { amt:5 }).err].map(x => typeof x), ['string', 'string', 'string', 'string'], 'jars: bad amounts, accounts and jars are refused with a message');
+      const pp = { start:'2026-01-01', end:'2026-01-31' }; eq([goalSetAside(D, pp), goalSetAside(D, { start:'2026-02-01', end:'2026-02-28' }), sum(inPeriod(D.expenses, pp)), D.expenses.length, D.income.length], [2000, 0, 0, 0, 0], 'jars: set aside counts moved money only (not the tracked start), and never becomes an expense or income');
+      eq([safeToSpend(10000, 0, 10, 0 + goalSetAside(D, pp)), safeToSpend(10000, 0, 10, 0)], [800, 1000], 'jars: money set aside is not counted as available to spend');
+      const ex = goalEditDeposit(D, gid, d1.dep.id, { amt:'2000', date:'2026-01-10', acct:'a1', note:'x' }); eq([!ex.err, bal('a1'), goalSaved(cr.g)], [true, 3000, 1500], 'jars: editing a deposit changes the account'); goalUndoEditDeposit(D, ex.u); eq([bal('a1'), goalSaved(cr.g)], [2000, 2500], 'jars: undo restores the edit');
+      eq(typeof goalDeleteDeposit(D, gid, d1.dep.id).err, 'string', 'jars: a deposit that a later withdrawal depends on cannot be deleted');
+      goalUndoDeposit(D, w1.u); const dl1 = goalDeleteDeposit(D, gid, d1.dep.id); eq([!dl1.err, bal('a1'), goalSaved(cr.g)], [true, 5000, 500], 'jars: deleting a deposit returns the money'); goalUndoDeleteDeposit(D, dl1.u); eq([bal('a1'), goalSaved(cr.g)], [2000, 3500], 'jars: undo puts it back');
+      const t1 = goalMilestone(cr.g, 30000), t2 = goalMilestone(cr.g, 30000), t3 = goalMilestone(cr.g, 80000), t4 = goalMilestone(cr.g, 100000); eq([t1, t2, t3, t4, cr.g.ms.join()], [25, 0, 75, 100, '25,50,75,100'], 'jars: each milestone is reported once per jar and threshold');
+      // delete a jar: return the money to another account, or keep the accounts as they are
+      const D2 = JSON.parse(JSON.stringify(D)), b2 = a => balanceOf(D2.accounts.find(k => k.id === a), D2); const del = goalDelete(D2, gid, 'return', 'a2'); eq([D2.goals.length, b2('a1'), b2('a2')], [0, 2000, 3000], 'jars: deleting with return sends the money to the chosen account');
+      goalUndoDelete(D2, del); eq([D2.goals.length, b2('a1'), b2('a2'), D2.adjustments.length], [1, 2000, 0, 0], 'jars: undo brings the jar and the balances back');
+      goalDelete(D2, gid, 'keep'); eq([D2.goals.length, b2('a1'), b2('a2')], [0, 2000, 0], 'jars: deleting without returning leaves the accounts as they are');
+      const D3 = JSON.parse(JSON.stringify(D)); goalDelete(D3, gid, 'return'); eq(balanceOf(D3.accounts[0], D3), 5000, 'jars: deleting with return and no other account puts it back where it came from');
+      // migration, backup and old data
+      const sk = (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(x => [x, v[x]])) : v, J = JSON.stringify(D.goals, sk), M1 = migrate(JSON.parse(JSON.stringify(D))), M2 = migrate(JSON.parse(JSON.stringify(M1))); eq([JSON.stringify(M1.goals, sk) === J, JSON.stringify(M2.goals) === JSON.stringify(M1.goals), balanceOf(M2.accounts[0], M2) === bal('a1'), M2.modules.goals], [true, true, true, true], 'jars: migration is idempotent and a backup round trip keeps jars and balances');
+      const old = migrate({ expenses:[{ id:'e1', amt:5, date:'2026-01-01', cat:'c1', acct:'a1' }], income:[], accounts:[{ id:'a1', name:'Main', type:'debit', start:0, limit:0 }], modules:{ bills:true } }); eq([old.goals, old.modules.goals], [[], true], 'jars: old data gets no jars and the module on');
+      const bad = migrate({ expenses:[], income:[], goals:[{ name:'<b>X</b>', target:'500', deposits:[{ date:'2026-01-02', amt:'50', acct:'ghost' }, { date:'bad', amt:5 }, { date:'2026-01-02', amt:0 }], color:'red', kind:'zz', ms:[25, 25, 7] }, null, { name:'no target', target:0 }] }); eq([bad.goals.length, bad.goals[0].name, bad.goals[0].kind, bad.goals[0].color, bad.goals[0].deposits.length, bad.goals[0].deposits[0].acct, bad.goals[0].ms], [1, 'bX/b', 'other', '#2f80ed', 1, '', [25]], 'jars: damaged or hostile jar data is cleaned');
+      eq(migrate(defaults()).goals.length, 0, 'jars: a new data set has none'); const full = migrate({ expenses:[], income:[], goals:Array.from({ length:20 }, (_, i) => ({ name:'J' + i, target:10 })) }); eq(full.goals.length, GOAL_MAX, 'jars: at most 12');
+      // the sheet's validation and the setup tile
+      const V = (o, t0) => goalValidate(Object.assign({ name:'Car', target:'50000', deadline:'', start:'' }, o), t0 || '2026-01-01');
+      eq([V({}), typeof V({ name:' ' }), typeof V({ target:'0' }), typeof V({ target:'abc' }), typeof V({ deadline:'2025-12-01' }), V({ deadline:'2026-06-01' }), typeof V({ start:'x' }), typeof V({ start:'60000' }), V({ start:'100' }), V({ deadline:'2025-12-01', keep:'2025-12-01' })], [null, 'string', 'string', 'string', 'string', null, 'string', 'string', null, null], 'jars: the sheet checks name, target, deadline and starting amount');
+      const mc = setupPreview({ motion:false }), mon = mc.keys({ goals:true }), mof = mc.keys({ goals:false }); eq([mon.includes('goals'), mof.includes('goals'), SU_ORDER.includes('goals'), MODS.some(m => m[0] === 'goals'), suDefaults(data, false).mods.goals], [true, false, true, true, false], 'jars: the setup tile maps to the Saving jars module and starts unselected');
+      // screens and the 3D renderer in the self-check
+      const sv17 = data, kv17 = localStorage.getItem(KEY); try { data = D; D.goals[0].closedAt = null; const s = h('div'); goalsCard(s); eq([!!s.querySelector('.jr-m'), /Saving jars/.test(s.textContent), /to go/.test(s.textContent), s.querySelectorAll('.jr-m').length], [true, true, true, 1], 'jars: the Month card shows the jar');
+        goalsOpen(); eq([!!$('txsheet') && /Saving jars/.test($('txsheet').textContent), !!document.querySelector('#txsheet .jr-card')], [true, true], 'jars: the list sheet opens'); txClose();
+        goalOpen(gid); const dsh = $('txsheet'); eq([!!dsh, /to go|Goal reached/.test(dsh.textContent), !!dsh.querySelector('.jr-stage svg'), !dsh.querySelector('.jr-stage canvas')], [true, true, true, true], 'jars: the detail sheet draws the flat jar in the self-check'); eq([J3.r, jarGL(), motionOk()], [null, false, false], 'jars: the self-check starts no WebGL and no animation'); txClose(); JU = null;
+        goalForm(); const fs = $('txsheet'), bt = [...fs.querySelectorAll('button')].find(b => b.textContent === 'Create jar'); bt.click(); eq([/Give the jar a name/.test(fs.textContent), D.goals.length], [true, 1], 'jars: the create sheet shows the problem inline and saves nothing'); txClose();
+        D.mascot.lastBubbleDate = ''; const gb = D.goals[0]; gb.deadline = '2026-11-01'; gb.created = '2026-01-01'; gb.deposits = [dp(7000)]; gb.behindAt = ''; const cand = bubbleCandidates(D, '2026-02-01').find(c => /^nudge:jar:/.test(c.id)); eq([!!cand, cand && !/late|overdue|fail/i.test(cand.text)], [true, true], 'jars: a behind jar gets a polite Baron reminder');
+        recordBubble(D, cand, '2026-02-01'); eq([!!bubbleCandidates(D, '2026-02-05').find(c => /^nudge:jar:/.test(c.id)), !!bubbleCandidates(D, '2026-02-09').find(c => /^nudge:jar:/.test(c.id))], [false, true], 'jars: the reminder comes at most once a week');
+        D.modules.goals = false; eq(!!bubbleCandidates(D, '2026-02-20').find(c => /^nudge:jar:/.test(c.id)), false, 'jars: with the module off Baron stays quiet about jars'); const s0 = h('div'); goalsCard(s0); eq(s0.children.length, 0, 'jars: the Month card is hidden when the module is off');
+      } finally { txClose(); JU = null; data = sv17; try { if (kv17 === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, kv17); } catch (e) { /* keep going */ } }
+      eq(KB_BY.jars && KB_BY.jars_add && KB_BY.jars_plan && KB_BY.jars_catchup ? SHOW.jars[0] : '', 'month', 'jars: Baron knows what jars are, how to add, how the plan works and what catch up means, and can point at the card');
+    }
     { // tip library hidden, small-reward preview, and receiving owed money from every place it shows
       const sv = data, kv = localStorage.getItem(KEY), t14 = today(), mq = (id, who, amt, date, acct) => ({ id, who, amt, date, note:'', acct, paid:false, paidDate:'', incomeId:'' }), q = (root, who) => root.querySelector('[aria-label="Received from ' + who + '"]');
       try {
