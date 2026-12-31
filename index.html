@@ -1607,11 +1607,11 @@ const goalLvl = g => g.target > 0 ? Math.min(100, goalSaved(g) / g.target * 100)
 
 // ---------- SAVING JARS: the jar pictures (a flat SVG one for lists and as the fallback, and one shared 3D jar) ----------
 let jarN = 0;
-function jarSvg(pct, color) { // static SVG jar: glass, a coloured level and a few coins. Colours are always validated hex values
-  const id = 'jc' + (++jarN), lv = Math.max(0, Math.min(100, pct)), top = (108 - 80 * lv / 100).toFixed(1), n = Math.min(7, Math.ceil(lv / 100 * 7)), CP = [[34, 104], [48, 104], [62, 104], [41, 99], [55, 99], [48, 94], [34, 94]], body = 'M22 26Q22 22 26 22H70Q74 22 74 26V104Q74 112 66 112H30Q22 112 22 104Z';
-  return '<svg viewBox="0 0 96 120" aria-hidden="true"><defs><clipPath id="' + id + '"><path d="' + body + '"/></clipPath></defs><path d="' + body + '" fill="rgba(160,200,230,.14)"/>'
-    + '<g clip-path="url(#' + id + ')"><rect x="20" y="' + top + '" width="56" height="' + (122 - top) + '" fill="' + color + '" opacity=".62"/>' + CP.slice(0, n).map(c => '<ellipse cx="' + c[0] + '" cy="' + c[1] + '" rx="7.5" ry="3.2" fill="#f2c94c" stroke="#c99a10" stroke-width="1"/>').join('') + '</g>'
-    + '<path d="' + body + '" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="2"/><rect x="19" y="12" width="58" height="10" rx="4" fill="currentColor" fill-opacity=".5"/><path d="M29 34V92" stroke="#fff" stroke-opacity=".4" stroke-width="3" stroke-linecap="round"/></svg>';
+function jarSvg(pct, color) { // static SVG jar: empty glass and a pile of gold coins (no liquid). The jar colour tints only the lid. Colours are always validated hex values
+  const n = jarCoins(Math.max(0, Math.min(100, pct))), body = 'M22 26Q22 22 26 22H70Q74 22 74 26V104Q74 112 66 112H30Q22 112 22 104Z'; let cs = '';
+  for (let i = 0; i < n; i++) { const pair = Math.floor(i / 5), k = i % 5, row = pair * 2 + (k >= 3 ? 1 : 0), cx = k < 3 ? 32 + k * 16 : 40 + (k - 3) * 16; cs += '<ellipse cx="' + cx + '" cy="' + (105 - row * 4.6).toFixed(1) + '" rx="8" ry="3.2" fill="#f2c94c" stroke="#b8860b" stroke-width="1"/>'; }
+  return '<svg viewBox="0 0 96 120" aria-hidden="true"><path d="' + body + '" fill="rgba(160,200,230,.12)"/>' + cs
+    + '<path d="' + body + '" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="2"/><rect x="19" y="12" width="58" height="10" rx="4" fill="' + color + '"/><path d="M29 34V92" stroke="#fff" stroke-opacity=".35" stroke-width="3" stroke-linecap="round"/></svg>';
 }
 const J3 = { r:null, ok:undefined, force:'', frames:0, ms:0 }; // the single shared WebGL renderer: made when a jar sheet opens, disposed when it closes
 function jarGL() { // 3D only with motion on (not Quiet, not reduced motion, not the self-check), Three loaded and WebGL present
@@ -1635,29 +1635,28 @@ function jar3Mount(host, spec, onLost) { // returns a controller, or null (the c
   grp.add(new T.Mesh(new T.CylinderGeometry(1, 1, 2.5, 40, 1, true), glass)); const base = new T.Mesh(new T.CylinderGeometry(1, 1, .08, 40), glass); base.position.y = -1.25; grp.add(base);
   const rim = new T.Mesh(new T.TorusGeometry(1, .07, 10, 40), new T.MeshStandardMaterial({ color:0xeaf6ff, transparent:true, opacity:.6, roughness:.1 })); rim.rotation.x = Math.PI / 2; rim.position.y = 1.25; grp.add(rim);
   const lid = new T.Mesh(new T.CylinderGeometry(.6, .6, .12, 36), new T.MeshStandardMaterial({ color:0x35507a, roughness:.5, metalness:.25 })); lid.position.set(1.7, -1.2, .45); lid.rotation.z = .08; scene.add(lid);
-  const liqMat = new T.MeshStandardMaterial({ color:new T.Color(spec.color), transparent:true, opacity:.88, roughness:.25, metalness:.05, emissive:new T.Color(spec.color), emissiveIntensity:.12 }), liq = new T.Mesh(new T.CylinderGeometry(.93, .93, 1, 36), liqMat); grp.add(liq);
-  const cgeo = new T.CylinderGeometry(.24, .24, .07, 22), cm = new T.InstancedMesh(cgeo, gold, 40), dm = new T.Object3D(); grp.add(cm); const pool = []; for (let i = 0; i < 8; i++) { const m = new T.Mesh(cgeo, gold); m.visible = false; grp.add(m); pool.push(m); }
-  const layerY = n => -1.12 + Math.floor(n / 5) * .075, setCoins = n => { for (let i = 0; i < 40; i++) { const layer = Math.floor(i / 5), a = i % 5 / 5 * Math.PI * 2 + layer * .7, r = .5 + (layer % 2) * .06; dm.position.set(Math.cos(a) * r, -1.12 + layer * .075, Math.sin(a) * r); dm.rotation.set(.16 * Math.sin(i * 12.9), 0, .16 * Math.cos(i * 7.3)); dm.updateMatrix(); cm.setMatrixAt(i, dm.matrix); } cm.count = n; cm.instanceMatrix.needsUpdate = true; };
+  const tint = c => { lid.material.color.set(c); rim.material.color.set(c); }; tint(spec.color); // the jar colour only tints the lid and the rim; the coins stay gold
+  const cgeo = new T.CylinderGeometry(.3, .3, .14, 22), cm = new T.InstancedMesh(cgeo, gold, 40), dm = new T.Object3D(); grp.add(cm); const pool = []; for (let i = 0; i < 8; i++) { const m = new T.Mesh(cgeo, gold); m.visible = false; grp.add(m); pool.push(m); }
+  const layerY = n => -1.05 + Math.floor(n / 6) * .24, setCoins = n => { for (let i = 0; i < 40; i++) { const layer = Math.floor(i / 6), k = i % 6, a = k / 5 * Math.PI * 2 + layer * .9, r = k === 5 ? 0 : .58; dm.position.set(Math.cos(a) * r, layerY(i) + (k === 5 ? .1 : 0), Math.sin(a) * r); dm.rotation.set(.4 * Math.sin(i * 12.9), i, .4 * Math.cos(i * 7.3)); dm.updateMatrix(); cm.setMatrixAt(i, dm.matrix); } cm.count = n; cm.instanceMatrix.needsUpdate = true; }; // the pile: six coins a layer, leaning a little, about 40 fill most of the jar
   const S = { renderer, scene, cam, cv, cm, raf:0, last:0, ry:.5, drag:0, pct:spec.pct, color:spec.color, coinsN:spec.coins || 0, anim:null, vis:null };
-  const level = p => { const hh = Math.max(.001, 2.3 * Math.max(0, Math.min(100, p)) / 100); liq.scale.y = hh; liq.position.y = -1.2 + hh / 2; liq.visible = p > 0; };
-  level(S.pct); setCoins(S.coinsN); J3.r = S;
+  setCoins(S.coinsN); J3.r = S;
   const frame = now => {
     S.raf = 0; if (J3.r !== S) return; if (!cv.isConnected) return jar3Stop(); if (document.hidden) return;
     S.raf = requestAnimationFrame(frame); if (now - S.last < 28) return; const dt = Math.min(80, now - (S.last || now)); S.last = now; const t0 = performance.now(), A = S.anim;
     S.ry += dt * .00045; grp.rotation.y = S.ry + S.drag;
     if (A) { let landed = 0; for (let i = 0; i < A.add; i++) { const m = pool[i], k = Math.max(0, Math.min(1, (now - A.t0 - i * A.stag) / A.fall)); m.visible = k > 0 && k < 1; if (k >= 1) landed++; if (m.visible) { m.position.set(((i * 37) % 7 - 3) * .1, 3.4 + (A.y1 - 3.4) * k * k, ((i * 53) % 7 - 3) * .1); m.rotation.x = k * 5 + i; } }
       if (A.add) cm.count = Math.min(40, A.n0 + Math.floor((A.n1 - A.n0) * landed / A.add)); else cm.count = A.n1;
-      const lk = Math.max(0, Math.min(1, (now - A.t0 - A.lv0) / A.lvd)), e = 1 - Math.pow(1 - lk, 3); S.pct = A.from + (A.to - A.from) * e; level(S.pct); A.onFrame && A.onFrame(S.pct);
-      if (now - A.t0 >= Math.max(A.lv0 + A.lvd, A.add ? (A.add - 1) * A.stag + A.fall : 0)) { S.anim = null; S.pct = A.to; S.coinsN = A.n1; level(S.pct); cm.count = A.n1; pool.forEach(m => { m.visible = false; }); A.onFrame && A.onFrame(S.pct); A.done && A.done(); } }
+      const lk = Math.max(0, Math.min(1, (now - A.t0 - A.lv0) / A.lvd)), e = 1 - Math.pow(1 - lk, 3); S.pct = A.from + (A.to - A.from) * e; A.onFrame && A.onFrame(S.pct);
+      if (now - A.t0 >= Math.max(A.lv0 + A.lvd, A.add ? (A.add - 1) * A.stag + A.fall : 0)) { S.anim = null; S.pct = A.to; S.coinsN = A.n1; cm.count = A.n1; pool.forEach(m => { m.visible = false; }); A.onFrame && A.onFrame(S.pct); A.done && A.done(); } }
     renderer.render(scene, cam); J3.frames++; J3.ms += performance.now() - t0;
   };
   S.vis = () => { if (!document.hidden && !S.raf && J3.r === S) S.raf = requestAnimationFrame(frame); }; document.addEventListener('visibilitychange', S.vis); S.raf = requestAnimationFrame(frame);
   let dx = null; cv.addEventListener('pointerdown', e => { dx = e.clientX; }); cv.addEventListener('pointermove', e => { if (dx !== null && e.buttons) { S.drag += (e.clientX - dx) * .012; dx = e.clientX; } }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => cv.addEventListener(n, () => { dx = null; })); cv.style.touchAction = 'pan-y';
   cv.addEventListener('webglcontextlost', e => { e.preventDefault(); if (J3.r !== S) return; jar3Stop(); onLost && onLost(); }); // a renderer we stopped on purpose also reports "lost": ignore that
   return { state:() => ({ pct:S.pct, color:S.color }),
-    set:(p, c, n) => { S.anim = null; S.pct = p; level(p); S.coinsN = n == null ? jarCoins(p) : n; setCoins(S.coinsN); if (c) { S.color = c; { liqMat.color.set(c); liqMat.emissive.set(c); } } },
-    color:c => { S.color = c; { liqMat.color.set(c); liqMat.emissive.set(c); } },
-    drop:(to, n1, onFrame, done) => { const add = to > S.pct ? Math.max(3, Math.min(8, n1 - S.coinsN)) : 0; S.anim = { t0:performance.now(), from:S.pct, to, n0:S.coinsN, n1, add, stag:95, fall:620, lv0:add ? 380 : 0, lvd:900, y1:layerY(S.coinsN) + .08, onFrame, done }; if (!S.raf && !document.hidden) S.raf = requestAnimationFrame(frame); } };
+    set:(p, c, n) => { S.anim = null; S.pct = p; S.coinsN = n == null ? jarCoins(p) : n; setCoins(S.coinsN); if (c) { S.color = c; tint(c); } },
+    color:c => { S.color = c; tint(c); },
+    drop:(to, n1, onFrame, done) => { const add = to > S.pct ? Math.max(3, Math.min(8, n1 - S.coinsN)) : 0; S.anim = { t0:performance.now(), from:S.pct, to, n0:S.coinsN, n1, add, stag:95, fall:620, lv0:add ? 380 : 0, lvd:900, y1:layerY(S.coinsN) + .2, onFrame, done }; if (!S.raf && !document.hidden) S.raf = requestAnimationFrame(frame); } };
 }
 function jarStatic(host, spec) { // the fallback: a flat jar with the level, a fade and a count-up. Used for no WebGL, no Three, reduced motion, Quiet and the self-check
   const S = { pct:spec.pct, color:spec.color }, wrap = h('div', { class:'jr-static' }); host.replaceChildren(wrap); const draw = () => { wrap.innerHTML = jarSvg(S.pct, S.color); }; draw();
@@ -2181,18 +2180,19 @@ function tickItem(it) {
 // ---------- owed to you: Plan section, form, rows ----------
 const lateWord = n => n + (n === 1 ? ' day late' : ' days late');
 const owedTick = (o, late) => h('button', { class:'tick' + (late ? ' late' : ''), 'aria-label':'Received from ' + o.who, onclick: e => tickReward(e.currentTarget, () => owedReceive(o, today())) }, h('i')); // the one tick used by Plan, Due soon, Month and the calendar
-function owedReceive(o, dateStr) { // every Received control comes here: a missing or deleted account asks which one, never fails silently
-  if (o.paid) return; if (data.accounts.some(a => a.id === o.acct)) return receiveOwedUi(o, dateStr);
-  if (!data.accounts.length) return toast('Add an account in Settings first');
-  let pick = data.accounts.some(a => a.id === data.defaultAcct) ? data.defaultAcct : data.accounts[0].id; const old = $('owedPick'); if (old) old.remove();
-  const box = h('div', { id:'owedPick', role:'dialog', 'aria-modal':'true', 'aria-label':'Choose an account', style:'position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center' },
-    h('div', { class:'card', style:'width:100%;max-width:520px;margin:0;border-radius:24px 24px 0 0;padding-bottom:calc(18px + env(safe-area-inset-bottom))' }, h('div', { style:'font-weight:800;font-size:17px;margin-bottom:8px', text:'Which account got it?' }),
-      acctSelect(pick, v => { pick = v; }), h('div', { class:'row', style:'margin-top:12px' }, h('button', { class:'main grow', style:'min-height:48px;font-size:16px', text:'Mark received', onclick: () => { o.acct = pick; box.remove(); receiveOwedUi(o, dateStr); } }), h('button', { text:'Cancel', onclick: () => box.remove() }))));
+function owedReceive(o, dateStr) { // every Received control comes here and always asks which account the money went to (the stored one, else the default, is pre-selected)
+  if (o.paid) return; if (!data.accounts.length) return toast('Add an account in Settings first');
+  const has = id => data.accounts.some(a => a.id === id); let pick = has(o.acct) ? o.acct : has(data.defaultAcct) ? data.defaultAcct : data.accounts[0].id, when = dateStr || today(); const old = $('owedPick'); if (old) old.remove();
+  const list = h('div', { role:'radiogroup', 'aria-label':'Account', style:'display:grid;gap:8px;margin:10px 0' }), paint = () => list.replaceChildren(...data.accounts.map(a => h('button', { class:'jr-chip' + (a.id === pick ? ' sel' : ''), role:'radio', 'aria-checked':String(a.id === pick), style:'display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left', onclick: () => { pick = a.id; paint(); } }, h('span', { text:a.name }), h('b', { text:fmt(balanceOf(a, data)) })))); paint();
+  const di = h('input', { type:'date', value:when, 'aria-label':'Received on', onchange: e => { when = e.target.value; } });
+  const box = h('div', { id:'owedPick', role:'dialog', 'aria-modal':'true', 'aria-label':'Which account did it go to?', style:'position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;overflow-y:auto' },
+    h('div', { class:'card', style:'width:100%;max-width:520px;margin:0;border-radius:24px 24px 0 0;padding-bottom:calc(18px + env(safe-area-inset-bottom))' }, h('div', { style:'font-weight:800;font-size:17px' }, 'Which account did it go to?'), h('div', { class:'muted', text:o.who + ' paid back ' + fmt(o.amt) }), list,
+      h('div', { class:'pf-l', text:'Received on' }), di, h('div', { class:'row', style:'margin-top:12px' }, h('button', { class:'main grow', style:'min-height:48px;font-size:16px', text:'Confirm', onclick: () => { if (!when) return toast('Pick a date'); const prev = o.acct; o.acct = pick; box.remove(); receiveOwedUi(o, when, prev); } }), h('button', { text:'Cancel', style:'min-height:48px', onclick: () => box.remove() }))));
   document.body.append(box);
 }
-function receiveOwedUi(o, dateStr) {
+function receiveOwedUi(o, dateStr, prevAcct) {
   const u = receiveOwed(data, o, dateStr); planUi.owedOpen = null; save(); rerenderPlanOrMonth();
-  toastUndo('Received ' + fmt(o.amt) + ' from ' + o.who, () => { undoOwed(data, u); save(); rerenderPlanOrMonth(); });
+  toastUndo('Received ' + fmt(o.amt) + ' from ' + o.who, () => { undoOwed(data, u); if (prevAcct !== undefined) o.acct = prevAcct; save(); rerenderPlanOrMonth(); });
 }
 const rerenderPlanOrMonth = () => { renderPlan(); renderMonth(); };
 function owedFormCard(f) {
@@ -4051,7 +4051,7 @@ function setupPreview(o) { // o.motion forces the motion path on or off and o.dr
     owed:'<div class="tt">Owed to me</div><div class="bg">EGP 1,200</div><div class="sm">from 2 people</div>',
     events:'<div class="tt">Events</div><div class="dots">' + dots + '</div>',
     holidays:'<div class="tt">Holidays</div><svg viewBox="0 0 40 30" width="36" height="26"><path d="M8 4v22" stroke="var(--tm)" stroke-width="2" stroke-linecap="round"/><path d="M8 5c8-4 12 4 22 0v12c-10 4-14-4-22 0z" fill="var(--ba)"/></svg><div class="sm">Eid in 12 days</div>',
-    goals:'<div class="tt">Saving jars</div><div class="cd"><svg viewBox="0 0 30 36" width="26" height="31" aria-hidden="true"><path d="M7 9h16v21a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z" fill="none" stroke="var(--tm)" stroke-width="1.6"/><path d="M8 20h14v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2z" fill="var(--ba)" opacity=".85"/><rect x="6" y="5" width="18" height="4" rx="1.5" fill="var(--tm)"/><circle cx="12" cy="29" r="2" fill="#f2c94c"/><circle cx="18" cy="28" r="2" fill="#f2c94c"/></svg><div><div class="bg">36%</div><div class="sm">Trip to Dahab</div></div></div>',
+    goals:'<div class="tt">Saving jars</div><div class="cd"><svg viewBox="0 0 30 36" width="26" height="31" aria-hidden="true"><path d="M7 9h16v21a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z" fill="none" stroke="var(--tm)" stroke-width="1.6"/><rect x="6" y="5" width="18" height="4" rx="1.5" fill="var(--ba)"/><g fill="#f2c94c"><ellipse cx="11.5" cy="30.5" rx="3.2" ry="1.4"/><ellipse cx="18.5" cy="30.5" rx="3.2" ry="1.4"/><ellipse cx="15" cy="28" rx="3.2" ry="1.4"/><ellipse cx="11.5" cy="25.5" rx="3.2" ry="1.4"/><ellipse cx="18.5" cy="25.5" rx="3.2" ry="1.4"/></g></svg><div><div class="bg">36%</div><div class="sm">Trip to Dahab</div></div></div>',
     cats:'<div class="tt">Categories</div><div class="cd">' + donut + '<div class="sm">spending split</div></div>',
     accts:'<div class="ac3"><div class="ac"><b>2,300</b><small>Cash</small></div><div class="ac"><b>6,100</b><small>Bank</small></div><div class="ac"><b>12,500</b><small>Savings</small></div></div>' };
   SU_ORDER.forEach(k => { const w = SU_WIDE[k], t = h('div', { class:'tl' + (k === 'head' ? ' hd' : ' ex'), 'data-k':k, style:'width:' + (w ? SU_BW : 144) + 'px;height:' + (w || 80) + 'px' }), tw = h('div', { class:'tw', style:'width:' + (w ? SU_BW : 144) + 'px;height:' + (w || 80) + 'px' }, t); t.innerHTML = body[k]; t.hidden = true; tiles[k] = t; wraps[k] = tw; main.append(tw); });
@@ -4859,6 +4859,7 @@ if (location.hash === '#test') {
         recordBubble(D, cand, '2026-02-01'); eq([!!bubbleCandidates(D, '2026-02-05').find(c => /^nudge:jar:/.test(c.id)), !!bubbleCandidates(D, '2026-02-09').find(c => /^nudge:jar:/.test(c.id))], [false, true], 'jars: the reminder comes at most once a week');
         D.modules.goals = false; eq(!!bubbleCandidates(D, '2026-02-20').find(c => /^nudge:jar:/.test(c.id)), false, 'jars: with the module off Baron stays quiet about jars'); const s0 = h('div'); goalsCard(s0); eq(s0.children.length, 0, 'jars: the Month card is hidden when the module is off');
       } finally { txClose(); JU = null; data = sv17; try { if (kv17 === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, kv17); } catch (e) { /* keep going */ } }
+      const ec = (p, c) => (jarSvg(p, c || '#2f80ed').match(/<ellipse/g) || []).length; eq([ec(0), ec(1), ec(7), ec(60), ec(100), jarCoins(1), jarCoins(100), /fill="#2f80ed"/.test(jarSvg(50, '#2f80ed')), (jarSvg(50, '#2f80ed').match(/#2f80ed/g) || []).length, /<clipPath|opacity="\.62"/.test(jarSvg(50, '#2f80ed'))], [0, 1, 3, 24, 40, 1, 40, true, 1, false], 'jars: the flat jar is coins only (1 to 3 coins at a few percent, 40 at the end), the colour only on the lid, no liquid');
       eq(KB_BY.jars && KB_BY.jars_add && KB_BY.jars_plan && KB_BY.jars_catchup ? SHOW.jars[0] : '', 'month', 'jars: Baron knows what jars are, how to add, how the plan works and what catch up means, and can point at the card');
     }
     { // tip library hidden, small-reward preview, and receiving owed money from every place it shows
@@ -4870,11 +4871,16 @@ if (location.hash === '#test') {
         const jb = JSON.stringify(data), qm = data.mascot.quiet; data.mascot.quiet = true; const jq = JSON.stringify(data); previewRewards(); const ja = JSON.stringify(data); data.mascot.quiet = qm; eq([ja === jq, jq.length > 0 && jb.length > 0], [true, true], 'the rewards preview changes no saved data'); BA.rewardBusy = false;
         renderPlan(); const b0 = balanceOf(data.accounts[0], data);
         eq([$('plan').querySelectorAll('.card:not(#owedCard) [aria-label^="Received from"]').length, !!q($('owedCard'), 'Sam')], [3, true], 'Due soon lists owed money that is late or due within 14 days, and the Owed card lists it all');
-        q($('owedCard'), 'Sam').click(); eq([data.owed[0].paid, data.income.length, balanceOf(data.accounts[0], data) - b0, data.income[0].owedId], [true, 1, 400, 'q1'], 'a real click on the Plan Received tick receives the money into the account');
-        renderPlan(); q([...$('plan').querySelectorAll('.card:not(#owedCard)')].find(c => q(c, 'Ola')), 'Ola').click(); eq([data.owed[1].paid, data.income.length], [true, 2], 'the Due soon tick receives it too');
-        renderMonth(); eq(!!q($('month'), 'Mia'), true, 'the Month Waiting for payment card has a Received tick'); q($('month'), 'Mia').click(); eq([data.owed[2].paid, data.income.length, balanceOf(data.accounts[0], data) - b0], [true, 3, 550], 'the Month tick receives the money and the balance follows');
-        data.owed.push(mq('q4', 'Zed', 10, '', 'gone')); renderPlan(); q($('owedCard'), 'Zed').click(); const pk = $('owedPick'); eq([!!pk, data.owed[3].paid, data.income.length], [true, false, 3], 'an owed item with a missing account asks which account instead of failing silently');
-        if (pk) { pk.querySelector('button.main').click(); eq([$('owedPick'), data.owed[3].paid, data.owed[3].acct, data.income.length], [null, true, 'a1', 4], 'choosing the account receives it'); }
+        const cf = () => { const p = $('owedPick'); if (p) p.querySelector('button.main').click(); };
+        q($('owedCard'), 'Sam').click(); eq([!!$('owedPick'), data.owed[0].paid, /Which account did it go to/.test($('owedPick').textContent), $('owedPick').querySelectorAll('[role=radio]').length, $('owedPick').querySelector('[aria-checked=true]').textContent.includes('EGP')], [true, false, true, 1, true], 'every Received tick asks which account, even with one account (pre-selected, balance shown)'); cf(); eq([data.owed[0].paid, data.income.length, balanceOf(data.accounts[0], data) - b0, data.income[0].owedId], [true, 1, 400, 'q1'], 'a real click on the Plan Received tick receives the money into the account');
+        renderPlan(); q([...$('plan').querySelectorAll('.card:not(#owedCard)')].find(c => q(c, 'Ola')), 'Ola').click(); cf(); eq([data.owed[1].paid, data.income.length], [true, 2], 'the Due soon tick receives it too');
+        renderMonth(); eq(!!q($('month'), 'Mia'), true, 'the Month Waiting for payment card has a Received tick'); q($('month'), 'Mia').click(); cf(); eq([data.owed[2].paid, data.income.length, balanceOf(data.accounts[0], data) - b0], [true, 3, 550], 'the Month tick receives the money and the balance follows');
+        data.owed.push(mq('q4', 'Zed', 10, '', 'gone')); renderPlan(); q($('owedCard'), 'Zed').click(); const pk = $('owedPick'); eq([!!pk, data.owed[3].paid, data.income.length, pk.querySelector('[aria-checked=true]').textContent.startsWith(data.accounts.find(a => a.id === data.defaultAcct).name)], [true, false, 3, true], 'an owed item with a missing account asks, with the default account pre-selected');
+        if (pk) { pk.querySelector('button.main').click(); eq([$('owedPick'), data.owed[3].paid, data.owed[3].acct, data.income.length], [null, true, 'a1', 4], 'confirming receives it'); }
+        data.accounts.push({ id:'a2', name:'Bank', type:'debit', start:0, limit:0, hue:150 }); data.owed.push(mq('q5', 'Kai', 200, '', 'a1'), mq('q6', 'Lia', 70, '', 'a1')); renderPlan(); const a1b = balanceOf(data.accounts[0], data), a2b = balanceOf(data.accounts[1], data);
+        q($('owedCard'), 'Kai').click(); const pk2 = $('owedPick'), chips2 = [...pk2.querySelectorAll('[role=radio]')]; eq([chips2.length, chips2[0].getAttribute('aria-checked'), chips2[1].getAttribute('aria-checked')], [2, 'true', 'false'], 'with two accounts the stored one is pre-selected'); chips2[1].click(); $('owedPick').querySelector('button.main').click();
+        eq([data.owed[4].paid, data.owed[4].acct, balanceOf(data.accounts[1], data) - a2b, balanceOf(data.accounts[0], data) - a1b], [true, 'a2', 200, 0], 'choosing the other account books the money there and leaves the stored one alone');
+        q($('owedCard'), 'Lia').click(); const bb = JSON.stringify([data.owed, data.income]); [...$('owedPick').querySelectorAll('button')].find(b => b.textContent === 'Cancel').click(); eq([!$('owedPick'), JSON.stringify([data.owed, data.income]) === bb, data.owed[5].paid], [true, true, false], 'cancel changes nothing');
       } finally { data = sv; if (kv === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, kv); const pk = $('owedPick'); if (pk) pk.remove(); $('toast').classList.remove('on', 'act'); renderPlan(); renderMonth(); renderSettings(); }
     }
   }
